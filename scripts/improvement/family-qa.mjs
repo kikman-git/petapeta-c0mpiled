@@ -11,7 +11,7 @@ const at = new Date().toISOString();
 const originalModel = process.argv.includes('--original-model');
 const live = originalModel || process.argv.includes('--live');
 const run = {
-  id: at.replace(/[:.]/g, '-'), kind: 'family-qa', pid: process.pid,
+  id: at.replace(/[:.]/g, '-'), kind: 'family-qa', parentRunId:process.env.FACTORY_PARENT_RUN_ID, pid: process.pid,
   title: live ? 'Family continuity · storyteller evaluation' : 'Family continuity · tool regression',
   base: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   status: 'running', events: [],

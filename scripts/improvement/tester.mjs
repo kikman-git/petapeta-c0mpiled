@@ -29,7 +29,7 @@ async function save(state) {
   await writeFile(store + 'tester-monitor.tmp', JSON.stringify(state), { mode: 0o600 });
   await rename(store + 'tester-monitor.tmp', store + 'tester-monitor.json');
 }
-async function scan() {
+async function scan(runId) {
   const state = await load();
   const started = Date.now();
   const weekAgo = started - 7 * 86400000;
@@ -101,7 +101,7 @@ async function scan() {
     let qa = '';
     if (topic === 'family-continuity') {
       try {
-        execFileSync(process.execPath, ['scripts/improvement/family-qa.mjs', '--tester'], { cwd: root, timeout: 260000, stdio: 'inherit' });
+        execFileSync(process.execPath, ['scripts/improvement/family-qa.mjs', '--tester'], { cwd: root, env: {...process.env, FACTORY_PARENT_RUN_ID:runId}, timeout: 260000, stdio: 'inherit' });
         qa = 'The fictional tool regressions pass on this checkout. Investigate routing or missing evidence before suggesting a new product fix.';
       } catch {
         qa = 'The family QA run failed. Inspect its evidence before assigning a cause.';
@@ -140,7 +140,7 @@ do {
   }
   try {
     await record('Scanning enrolled tester feedback for repeated refusals and missed edits.');
-    await scan();
+    await scan(id);
     run.status = 'passed';
     if (!hosted) {
       const state = await load();

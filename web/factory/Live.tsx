@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AgentMap, eventOwner as owner, inFlight, type AgentRun as Run } from './AgentMap';
 import roster from './agents.json';
 import coverRun from '../../docs/factory-runs/run-2026-12-05T07-23-21-125Z.json';
+import { loopHistory } from './loops';
 import { ChangeEvidence } from './ChangeEvidence';
 
 interface Remote { track?: string; id: string; title: string; status: string; at: string; url: string }
@@ -15,7 +16,7 @@ function category(item: HistoryItem): string {
   if (item.kind === 'release-record' || item.status === 'deployed') return 'Production release';
   if (item.kind === 'tester') return 'Tester feedback';
   if (item.kind === 'family-qa') return 'Storyteller behavior';
-  if (item.kind === 'cover-check' || item.id === coverRun.id) return 'Cover artwork';
+  if (item.kind === 'cover-check' || item.kind === 'cover-repair' || item.id === coverRun.id) return 'Cover artwork';
   if (item.kind === 'browser') {
     if (item.events?.some(e => e.message.startsWith('FACTORY_UI_REGRESSION shelf-wordmark')) || item.title.includes('wordmark')) return 'UI layout';
     return 'Credits UI';
@@ -89,7 +90,12 @@ export function Live() {
   const remotes = state?.githubRuns ?? [];
   const all = [...sorted.map(r => ({ ...r, at: r.events[0]?.at ?? '' })), ...remotes].sort((a,b) => b.at.localeCompare(a.at));
   const [recent] = all;
-  const run = sorted.find(r => r.id === selected) ?? sorted.find(r => working(r.status)) ?? sorted.find(r => r.events.some(e=>e.trigger?.agent && e.trigger.agent !== owner(e)?.id)) ?? sorted[0];
+  const loops = loopHistory(sorted);
+  const loopIds = new Set(loops.flatMap(loop => loop.parts.map(r => r.id)));
+  const monitoring = sorted.filter(r => !loopIds.has(r.id));
+  const selectedLoop = loops.find(loop => loop.parts.some(r => r.id === selected)) ?? (!selected ? loops.find(r => working(r.status)) ?? loops[0] : undefined);
+  const run = selectedLoop ?? sorted.find(r => r.id === selected) ?? sorted[0];
+  const parts = selectedLoop?.parts ?? [run];
   const activeAgent = roster.find(a => a.id === agent);
   const agentEvents = run.events.filter(e => owner(e)?.id === agent);
   const agentLast = agentEvents.at(-1);
@@ -116,7 +122,7 @@ export function Live() {
   }
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
-    else { setSelected(item.id); selectAgent(''); }
+    else { setSelected(item.id); selectAgent(''); requestAnimationFrame(() => document.getElementById('loop-detail')?.scrollIntoView({block:'start'})); }
   }
   async function start() {
     const response = await fetch('/api/factory/repair', { method: 'POST' }).catch(() => undefined);
@@ -135,42 +141,46 @@ export function Live() {
     {sorted.filter(r => r.status === 'deployed').slice(0,1).map(r => <section className="last-release" key={r.id}><div><small>Latest verified production change</small><strong>{r.title}</strong><p>{r.events[0].message}</p></div><button onClick={() => go(r)}>Why this changed →</button></section>)}
     <section className="agent-network" aria-label="Agent handoff map">
       <div className="map-head"><div><h2>Agent handoffs</h2><p>{run.title} · {run.status}</p></div>
-        <select aria-label="Run on agent map" value={selected || ''} onChange={e => setSelected(e.target.value)}>
-          <option value="">Follow active run</option>{sorted.map(r=><option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select></div>
+        <select aria-label="Run on agent map" value={selected ? selectedLoop?.id ?? selected : ''} onChange={e => setSelected(e.target.value)}>
+          <option value="">Follow active loop</option>{(selected && !selectedLoop ? [run,...loops] : loops).map(r=><option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select></div>
       <AgentMap run={run} activeRuns={sorted.filter(r=>inFlight(r.status))} selected={agent} live={live} select={id => selectAgent(agent===id?'':id)}/>
       <div className="map-key"><span>Recorded handoff</span><span>Possible handoff</span></div>
     </section>
     {activeAgent && <section className="agent-work" aria-label={activeAgent.name+' workspace'}><div className="map-head"><div><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p></div>
       <button onClick={()=>selectAgent('')} aria-label="Close agent workspace">Close</button></div>
-      {(run.kind === 'browser' || run.patch || run.kind === 'release-record') && <a href="#change-evidence">View changes and evidence ↓</a>}
+      {(run.kind === 'browser' || run.patch || run.kind === 'release-record') && <a href="#change-evidence" onClick={()=>setSelected(run.id)}>View changes and evidence ↓</a>}
       <h4>Current activity</h4>{!live ? <p>Connection offline. Showing the last received events.</p> : !agentTasks.length ? <p>Idle · no active assignment recorded.</p> : agentTasks.map(r=><p key={r.id}><b>{r.title}</b> · {r.status}<br/>{r.events.at(-1)?.message} {r.id !== run.id && <button onClick={()=>setSelected(r.id)}>Inspect active assignment</button>}</p>)}
       {agentLast ? <>
         <ol className="agent-timeline">{agentEvents.map((e,i)=><li key={i}><small>{new Date(e.at).toLocaleTimeString()} · {e.stage}</small>
           {e.trigger?.agent && e.trigger.agent!==agent && <strong>From {roster.find(a=>a.id===e.trigger?.agent)?.name}</strong>}<p>{e.message}</p></li>)}</ol>
         {handedTo && <p><b>Handed to {owner(handedTo)?.name}</b> · {handedTo.stage}</p>}
         {inFlight(run.status) && agentLast === run.events.at(-1) && <p><b>Planned next step</b><br/>{agentLast.next || 'This worker has not published a next step.'}</p>}
-        <Workspace key={agent+'/'+run.id} agent={agent} id={run.id}/>
+        {parts.filter(part => part.events.some(e => owner(e)?.id === agent)).map(part => <Workspace key={agent+'/'+part.id} agent={agent} id={part.id}/>)}
       </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
-    <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
+    <div className={selected ? "ops-columns" : "loop-index"}><section className="ledger"><h2>Loop history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
       <label className="category-filter">Category <select aria-label="Category" value={selectedCategory} onChange={e => setCategory(e.target.value)}>
         <option value="">All categories</option>{[...new Set(all.map(category))].sort().map(name=><option key={name}>{name}</option>)}</select></label>
       <label className="priority-filter"><input type="checkbox" checked={priorityOnly} onChange={e => setPriorityOnly(e.target.checked)}/> Only bugs, warnings and decisions</label>
-      {!sorted.some(matchesQuery) && <p>No matching local runs.</p>}
-      <div className="run-list">{sorted.filter(matchesQuery).map(item =>
-        <button key={item.id} aria-pressed={item.id === run.id} onClick={() => go(item)}>
-          <Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)}{needsAttention(item.status) && latestLocal.get(item.title) !== item.id && ' · newer run available'}</small></button>)}</div>
+      {!loops.some(matchesQuery) && <p>No matching loops.</p>}
+      <div className="run-list">{loops.filter(matchesQuery).map(item =>
+        <button key={item.id} aria-pressed={!!selected && item.id === run.id} onClick={() => go(item)}>
+          <Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)}{needsAttention(item.status) && latestLocal.get(item.title) !== item.id && ' · newer run available'}</small><small>{[...new Set(item.events.map(e=>owner(e)?.name).filter(Boolean))].join(' · ')}</small></button>)}</div>
+      <details className="monitor-history"><summary>Monitoring checks ({monitoring.length})</summary>
+        <div className="run-list">{monitoring.filter(matchesQuery).map(item=><button key={item.id} onClick={()=>go(item)}><Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)}</small></button>)}</div>
+      </details>
       <details className="github-history" key={selectedCategory} open={selectedCategory === 'GitHub workflow' || undefined}><summary>GitHub checks · {live && state?.githubChecked && !state.historyWarning ? checks.length + ' pending · checked ' + new Date(state.githubChecked).toLocaleTimeString() : 'Current status unavailable'}</summary>
         {state?.historyWarning && <small>{state.historyWarning}</small>}
         <div className="run-list">{all.filter(item => 'url' in item && item.id.startsWith('gh-')).filter(matchesQuery).map(item =>
           <button key={item.id} onClick={() => go(item)}><Badge run={item}/><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
       </details></section>
-      <section className="run-detail"><Badge run={run}/><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
+      {selected && <section className="run-detail" id="loop-detail"><button onClick={() => {setSelected(''); selectAgent('');}}>Close details</button><Badge run={run}/><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
         <ChangeEvidence key={run.id} run={run}/>
-        <ol className="trace-list">{run.events.map((event,i) => <li key={i}><small>{stamp(event.at)} · {owner(event)?.name ?? 'Factory'}</small><strong>{event.stage}</strong>
+        <h3>{selectedLoop ? 'Agent activity in this loop' : 'Check activity'}</h3>
+        <ol className="trace-list">{run.events.map((event,i) => <li key={i}><small>{stamp(event.at)} · {owner(event)?.name ?? 'Factory'}</small><strong>{event.stage}</strong>{owner(event) && <button onClick={() => {selectAgent(owner(event)!.id); requestAnimationFrame(() => document.querySelector('.agent-work')?.scrollIntoView({block:'start'}));}}>Open {owner(event)!.name}’s workspace</button>}
           {event.trigger && <small>From {roster.find(a => a.id === event.trigger?.agent)?.name ?? 'Factory'} · {event.trigger.stage}</small>}
           <p>{event.message}</p></li>)}</ol>
-        {run.url && <a href={run.url}>View source ↗</a>}</section></div>
+        {run.url && <a href={run.url}>View source ↗</a>}</section>}</div>
     {state?.tester && <details className="agent-work"><summary>Tester feedback · {new Date(state.tester.checked).toLocaleString()}</summary>
       {state.tester.topics.map(t => <p key={t.topic}><b>{t.topic} · {t.count}</b> {t.proposal}</p>)}</details>}
     <button className="next" onClick={start} disabled={!live}>Start cover repair run</button> {message}

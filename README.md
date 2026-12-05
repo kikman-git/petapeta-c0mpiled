@@ -83,7 +83,7 @@ pnpm factory:status --run RUN_ID
 pnpm factory:worker --replay
 ```
 
-Select a repair in Run history to see what changed, the affected files and the tested diff. New balance repairs also capture the failing browser assertion and the same checkpoint on the candidate. Open either image at full size in the local dashboard. Screenshots use synthetic accounts and stay in the local run workspace.
+Loop history lists each repair or feedback investigation once. Select a loop to see the participating agents, their actions in order, linked releases, and the tested diff. Routine checks and GitHub jobs have separate expandable lists. New balance repairs also capture the failing browser assertion and the same checkpoint on the candidate. Open either image at full size in the local dashboard. Screenshots use synthetic accounts and stay in the local run workspace.
 
 In this [two-minute balance replay](docs/factory-runs/run-2026-12-05T09-17-13-928Z.json), Quinn’s failing phone check triggered Ada. Quinn then verified the [agent-written patch](docs/factory-runs/2026-12-05T09-17-13-928Z.patch) in a separate checkout. Ren inspected the tested source and [approved it](docs/factory-runs/agents/ren/2026-12-05T09-17-13-928Z/review.txt).
 

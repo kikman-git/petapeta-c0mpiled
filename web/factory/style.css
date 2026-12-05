@@ -496,3 +496,7 @@ header nav a[aria-current="page"] { border-bottom: 2px solid currentColor; }
 .run-category { font-size: .8rem; font-weight: 650; color: #374a44; }
 .outcome[data-label="Repair verified"] { background: #d8efdb; color: #18512c; }
 .category-filter { display: flex; gap: .5rem; align-items: center; }
+.loop-index { margin: 1rem 0; }
+.monitor-history { margin-top: 1rem; }
+.monitor-history summary { cursor: pointer; }
+.trace-list button { display: inline-block; margin: .25rem 0; }
