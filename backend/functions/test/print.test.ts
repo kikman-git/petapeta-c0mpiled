@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { placeholder } from '../src/ai/fake';
 import { masterKey, type BlobStore } from '../src/blobs';
 import { BACK, COVER, shapeFor, TRIMS, type Book, type Format } from '../src/book';
@@ -110,4 +110,19 @@ test('front-cover lettering preserves the illustration beneath the title and cre
     return image.getContents();
   });
   assert.ok(Buffer.from(images[0]).equals(images[1]), 'Front-cover rendering changed the illustration behind the lettering');
+});
+
+test('front-cover export applies the chosen ink only to the author credit', async () => {
+  const { book, blobs } = await printableBook('landscape');
+  book.authorInk = '#ff00ff';
+  const print = await buildPrint(book, blobs);
+  for (const bytes of [print.cover, await buildBookPdf(book, blobs)]) {
+    const doc = await PDFDocument.load(bytes);
+    const contents = doc.getPage(0).node.Contents() as PDFArray;
+    const operators = contents.asArray().map(ref => {
+      const stream = doc.context.lookup(ref, PDFRawStream);
+      return Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
+    }).join('\n');
+    assert.equal(operators.match(/^1 0 1 rg$/gm)?.length, 1);
+  }
 });

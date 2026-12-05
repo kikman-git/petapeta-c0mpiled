@@ -26,12 +26,25 @@ for (const dir of [archive, store]) {
 }
 let production = { status: 'Checking workflow', jobs: [] };
 let monitor = { status: 'Checking current revision' };
+let tester;
+async function refreshTester() {
+  try {
+    const state = JSON.parse(await readFile(join(store, 'tester-monitor.json'), 'utf8'));
+    const counts = {};
+    for (const item of Object.values(state.seen)) counts[item.topic] = (counts[item.topic] ?? 0) + 1;
+    tester = { checked: state.checked, topics: Object.entries(counts).map(([topic, count]) =>
+      ({ topic, count, proposal: state.proposals[topic]?.proposal })) };
+  } catch (error) {
+    tester = undefined;
+    if (error.code !== 'ENOENT') console.warn('Tester monitor snapshot unavailable');
+  }
+}
 let lastRevision = '';
 let testing = false;
 let checking = false;
 let active = false;
 function emit() {
-  const data = 'data: ' + JSON.stringify({ sessions, production, monitor }) + '\n\n';
+  const data = 'data: ' + JSON.stringify({ sessions, production, monitor, tester }) + '\n\n';
   for (const res of listeners) res.write(data);
 }
 async function watchProduction() {
@@ -257,6 +270,7 @@ async function watchLocal() {
   if (testing || active) return;
   testing = true;
   try {
+    await refreshTester();
     const revision = await git(root, 'rev-parse', 'HEAD');
     const dirty = await git(
       root,

@@ -12,6 +12,7 @@
     "check": "pnpm --filter ehon-functions build && pnpm --filter ehon-web check",
     "test": "pnpm --filter ehon-functions test",
     "gate": "node scripts/factory/gate.mjs",
+    "factory:tester": "node --experimental-strip-types scripts/improvement/tester.mjs",
     "factory:dashboard": "node web/factory/server.mjs",
     "factory:demo": "pnpm --filter ehon-functions exec tsx evals/incident-demo.mts",
     "factory:cover": "pnpm --filter ehon-functions exec tsx --test --test-name-pattern=front-cover test/print.test.ts",

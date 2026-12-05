@@ -1,15 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 
+import { feedbackSignals } from './feedback-signals.mjs';
+
 const { SIGNAL, COUNT, RUNNER_TEMP, GITHUB_RUN_ID } = process.env;
 if (
-  !['chat-errors', 'picture-errors', 'slow-pictures'].includes(SIGNAL) ||
+  !['chat-errors', 'picture-errors', 'slow-pictures', ...Object.keys(feedbackSignals).map(topic => 'edit-' + topic)].includes(SIGNAL) ||
   !/^\d+$/.test(COUNT) ||
   !/^\d+$/.test(GITHUB_RUN_ID)
 )
   throw Error('Invalid incident');
 const testFile = `backend/functions/test/factory-${SIGNAL}-${GITHUB_RUN_ID}.test.ts`;
-const issue = `Production observed ${COUNT} ${SIGNAL} events in the last hour. Counts are capped at 100. These are symptoms; inspect source for an independently demonstrable defect.`;
+const issue = `Production observed ${COUNT} ${SIGNAL} events in the last hour. Counts are capped at 100. These are symptoms; inspect source for an independently demonstrable defect. ${feedbackSignals[SIGNAL.replace(/^edit-/, '')] ?? ''} Use a fictional reproduction and retain content, permission and resource safeguards. A legitimate refusal or an already-working edit needs no patch.`;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 function agent(prompt, edit = false) {
   const tools = edit ? 'Read,Grep,Glob,Edit,Write' : 'Read,Grep,Glob';

@@ -58,6 +58,14 @@ The factory opens the PR. Its reviewer can request a correction, send a product 
 
 The public hackathon repository uses pull requests for fixes. For the original product repository, maintainers push fixes directly to `master`. Merging a hackathon PR updates the public repository only.
 
+### When a successful chat leaves the book unchanged
+
+An internal tester asked for the author credit on a cover to print in white. Peta replied normally but could only adjust the title ink. The fix adds a separate credit colour to the storyteller, web reader and both PDF exports. The regression checks that changing the credit leaves the title and illustration alone. [Storyteller regression](backend/functions/test/storyteller.test.ts) · [PDF regression](backend/functions/test/print.test.ts)
+
+For new turns, the product records a topic and reason when it recognizes an edit refusal, a completion claim without a matching tool action, or a maker saying an edit still hasn't appeared. The initial topics are cover credit, page layout and illustration revision. These are leads for triage. QA still has to reproduce a defect before the factory proposes a PR.
+
+For an enrolled tester, the local dashboard also shows signals from saved conversations and Opus’s assessment of the current code. It can pick up feedback that predates the new logging. [Run the tester monitor](scripts/improvement/README.md#internal-tester-monitor)
+
 ### Which models run the factory?
 
 The local triage, coding and review agents use **Claude Opus**. The GitHub workflow uses Opus for diagnosis, test writing, implementation, rework and both reviews. The interactive spec writer, eval writer, ops triage and reviewer also select Opus. The factory uses Claude Code’s `opus` alias, which resolved to `claude-opus-5-5` on the demo machine. The archived cover repair predates this setting.

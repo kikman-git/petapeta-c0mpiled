@@ -1,3 +1,4 @@
+import { editFeedback } from './feedback';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
@@ -169,7 +170,7 @@ export const bookChat = onCall<ChatInput, Promise<{ ok: true }>, ChatChunk>(
         await startBook(turn, pick).catch(error => logger.warn('chat.pick', { error: String(error) }));
         book = turn.book;
       }
-      const history: Message[] = earlier.docs.reverse().map(row => ({ role: row.get('role') as Message['role'], content: [{ type: 'text', text: row.get('card')?.kind === 'font' ? `${row.get('text')} [Font preview: ${row.get('card').suggested}]` : row.get('text') as string }] }));
+      const history: Message[] = [...earlier.docs].reverse().map(row => ({ role: row.get('role') as Message['role'], content: [{ type: 'text', text: row.get('card')?.kind === 'font' ? `${row.get('text')} [Font preview: ${row.get('card').suggested}]` : row.get('text') as string }] }));
       history.push({ role: 'user', content: [{ type: 'text', text }] });
 
       let said: string;
@@ -215,6 +216,12 @@ export const bookChat = onCall<ChatInput, Promise<{ ok: true }>, ChatChunk>(
       const read = talk ? pagesToRead(opened, turn.book, turn.read) : [];
       if (read.length) answer.read = read;
       await messagesOf(id).add(answer);
+      if (!turn.providerRefusal && turn.completedEdits) {
+        const priorAsk = earlier.docs.find(row => row.get('role') === 'user')?.get('text') ?? '';
+        const priorReply = earlier.docs.find(row => row.get('role') === 'assistant')?.get('text') ?? '';
+        const feedback = editFeedback(text, answer.text, priorAsk, priorReply, turn.completedEdits);
+        if (feedback) logger.info('chat.edit_feedback', feedback);
+      }
       await pruneVersions(ref).catch(error => logger.warn('chat.prune', { error: String(error) }));
       logger.info('chat.done', { book: id, theme: turn.book.theme ?? null });
       return { ok: true as const };

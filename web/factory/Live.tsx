@@ -13,6 +13,7 @@ interface Run {
 }
 interface Snapshot {
   sessions: Run[];
+  tester?: { checked: number; topics: { topic: string; count: number; proposal?: string }[] };
   monitor?: { status: string; checked?: string; revision?: string };
   production: { status: string; checked?: string; url?: string; jobs: { name: string; status: string }[] };
 }
@@ -134,6 +135,18 @@ export function Live() {
           )}
         </section>
         <aside className="controls">
+          {data?.tester && (
+            <section>
+              <h2>Tester conversations</h2>
+              <small>Last checked {new Date(data.tester.checked).toLocaleString()} · seven-day window</small>
+              {data.tester.topics.length === 0 && <p>No matching feedback in this window.</p>}
+              {data.tester.topics.map(item => <details key={item.topic}>
+                <summary>{item.topic.replaceAll('-', ' ')} · {item.count} flagged replies</summary>
+                <p>{item.proposal || 'Waiting for Opus triage.'}</p>
+              </details>)}
+              <hr />
+            </section>
+          )}
           <h2>Local QA monitor</h2>
           <p>{data?.monitor?.status || 'Waiting for a check'}</p>
           {data?.monitor?.checked && (

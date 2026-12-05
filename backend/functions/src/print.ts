@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import subsetFont from 'subset-font';
 import { masterKey, type BlobStore } from './blobs';
 import { BACK, COVER, LOOK_TARGETS, phrases, TRIMS, unitScale, type Book, type Format, type Spread } from './book';
-import { blendOf, coverInk, HAZE, HAZE_EDGE, HAZE_FADE } from './tone';
+import { blendOf, coverInk, INK_HEX, HAZE, HAZE_EDGE, HAZE_FADE } from './tone';
 
 // KDP paperback, premium colour on white paper. Lengths are in inches unless named otherwise.
 const DPI = 300;
@@ -446,7 +446,7 @@ async function drawFrontCover(page: PDFPage, doc: PDFDocument, book: Book, blobs
     drawLines(page, titleLines, trimLeft + (W - titleRoom) / 2, bleed + H - titleBox.y - u * 1.6, titleRoom, titleStyle, ink, true);
   }
   if (authorText) {
-    const ink = await inkUnder(authorBox, u * 2.2, u * 0.5);
+    const ink = book.authorInk && INK_HEX.test(book.authorInk) ? book.authorInk : await inkUnder(authorBox, u * 2.2, u * 0.5);
     drawLines(page, [authorText], trimLeft + authorBox.x + u * 2.2, bleed + H - authorBox.y - u * 0.5, authorBox.width - u * 4.4, authorStyle, ink);
   }
 }

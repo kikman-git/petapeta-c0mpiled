@@ -4,7 +4,7 @@ import { BACK, COVER, coverRef, pictureUrl, type Book, type Point, type Spread }
 import type { Strings } from './i18n';
 import { Icon } from './ui/Icon';
 import { Drawing } from './Progress';
-import { blendOf, coverInk, HAZE } from '../../backend/functions/src/tone';
+import { blendOf, coverInk, INK_HEX, HAZE } from '../../backend/functions/src/tone';
 
 export interface Region { spread: string; points: Point[] }
 export interface Editing {
@@ -299,7 +299,7 @@ export function SpreadView({ book, view, t, edit }: { book: Book; view: number; 
               render={(text, props) => <h2 {...props} data-size={sizeOf(text, book.lang)}>{text}</h2>} />
           : <h2 data-size={sizeOf(t.emptyBook, book.lang)}>{edit ? t.emptyBook : ''}</h2>}
         {book.title && <CoverLine art={art && pictureUrl(coverRef(book), 256)} value={book.author} max={40} label={t.editAuthor} empty={t.addAuthor} t={t} save={edit && ((next) => edit.saveCover('author', next))}
-          render={(text, props) => <p {...props} className="cover-author">{props['data-empty'] ? text : `${t.author}　${text}`}</p>} />}
+          render={(text, props) => <p {...props} className="cover-author" style={book.authorInk && INK_HEX.test(book.authorInk) ? { color: book.authorInk } : undefined}>{props['data-empty'] ? text : `${t.author}　${text}`}</p>} />}
         {painting && <Drawing book={book} target={COVER} t={t} />}
       </div>
     </div>;

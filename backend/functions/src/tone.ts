@@ -70,6 +70,8 @@ export function blendOf(rgba: Colour): Blend {
   return { ink: darkInk ? mix(BASE_INK, toned(mean, 0.03), 0.5) : mix(CREAM, toned(mean, 0.85), 0.35), cells };
 }
 
+export const INK_HEX = /^#[0-9a-f]{6}$/i;
+
 export function coverInk(rgba: Colour): string {
   const levels: number[] = [];
   for (let i = 0; i + 3 < rgba.length; i += 4) {

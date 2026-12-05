@@ -1,7 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
+import { feedbackSignals } from './feedback-signals.mjs';
+
 const signals = [
+  ...Object.keys(feedbackSignals).map(topic => [
+    'edit-' + topic, 'bookchat', `jsonPayload.message="chat.edit_feedback" AND jsonPayload.topic="${topic}"`, 1,
+  ]),
   ['picture-errors', 'picturepaint', 'jsonPayload.message=~"^(Error: )?picture[.]failed"', 3],
   ['chat-errors', 'bookchat', 'jsonPayload.message=~"^(Error: )?chat[.]failed"', 3],
   ['slow-pictures', 'picturepaint', 'jsonPayload.message="picture.done" AND jsonPayload.ms>=60000', 5],
