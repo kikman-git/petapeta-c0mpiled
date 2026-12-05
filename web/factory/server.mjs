@@ -139,7 +139,7 @@ async function checked(cmd, args, cwd, input, timeout) {
   return result.stdout.trim();
 }
 const git = (dir, ...args) => checked('git', args, dir);
-async function repair(base = 'f7e850c', detected = false) {
+async function repair(base = 'f7e850c', parentRunId) {
   if (active) return;
   active = true;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
@@ -147,7 +147,8 @@ async function repair(base = 'f7e850c', detected = false) {
     id,
     status: 'running',
     events: [],
-    title: detected ? 'QA detected a cover regression' : 'Repair the reported cover haze',
+    kind: 'cover-repair', parentRunId,
+    title: parentRunId ? 'QA detected a cover regression' : 'Repair the reported cover haze',
   };
   let work;
   const agentTrees = [];
@@ -204,7 +205,7 @@ async function repair(base = 'f7e850c', detected = false) {
     await git(work, 'remote', 'remove', 'origin');
     await git(work, 'checkout', '--quiet', '--detach', base);
     const test = 'backend/functions/test/print.test.ts';
-    const verifiedTest = await git(root, 'show', (detected ? base : '29570f8') + ':' + test);
+    const verifiedTest = await git(root, 'show', (parentRunId ? base : '29570f8') + ':' + test);
     await writeFile(join(work, test), verifiedTest + '\n');
     await checked('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], work);
     const args = [
@@ -372,7 +373,7 @@ async function watchLocal() {
     await writeFile(join(store, 'run-' + id + '.json.tmp'), JSON.stringify(qaRun));
     await rename(join(store, 'run-' + id + '.json.tmp'), join(store, 'run-' + id + '.json'));
     if (result.code === 0 || (found && !active)) lastRevision = revision;
-    if (found && !active) void repair(revision, true);
+    if (found && !active) void repair(revision, id);
   } catch (e) {
     monitor = { status: e.message, checked: new Date().toISOString() };
   } finally {

@@ -16,7 +16,7 @@ function category(item: HistoryItem): string {
   if (item.kind === 'release-record' || item.status === 'deployed') return 'Production release';
   if (item.kind === 'tester') return 'Tester feedback';
   if (item.kind === 'family-qa') return 'Storyteller behavior';
-  if (item.kind === 'cover-check' || item.id === coverRun.id) return 'Cover artwork';
+  if (item.kind === 'cover-check' || item.kind === 'cover-repair' || item.id === coverRun.id) return 'Cover artwork';
   if (item.kind === 'browser') {
     if (item.events?.some(e => e.message.startsWith('FACTORY_UI_REGRESSION shelf-wordmark')) || item.title.includes('wordmark')) return 'UI layout';
     return 'Credits UI';

@@ -13,12 +13,14 @@ export function loopHistory(runs: AgentRun[]) {
   }
   return [...groups].flatMap(([id, parts]) => {
     const root = parts.find(r => r.id === id)!;
-    const isLoop = parts.length > 1 || root.kind === 'release-record' || !!root.patch ||
+    const isLoop = parts.length > 1 || root.kind === 'release-record' || root.kind === 'cover-repair' || !!root.patch ||
       root.events.some(e => ['Implement','Rework','Review','Publish','Deploy'].includes(e.stage) || e.message.startsWith('FACTORY_UI_REGRESSION '));
     if (!isLoop) return [];
     const events = parts.flatMap(r => r.events.map(e => ({...e, runId:r.id}))).sort((a,b)=>a.at.localeCompare(b.at));
     const released = parts.find(r=>r.status === 'deployed');
     const failed = parts.find(r=>['failed','interrupted','decision','release failed'].includes(r.status));
-    return [{...root, status: released?.status ?? failed?.status ?? root.status, parts, events}];
+    const repair = parts.find(r => r.kind === 'cover-repair');
+    const status = released?.status ?? repair?.status ?? failed?.status ?? root.status;
+    return [{...root, title:repair?.title ?? root.title, patch:repair?.patch ?? root.patch, status, parts, events}];
   }).sort((a,b)=>b.events.at(-1)!.at.localeCompare(a.events.at(-1)!.at));
 }
