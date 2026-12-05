@@ -382,6 +382,7 @@ async function watchLocal() {
 }
 const server = await createServer({
   configFile: false,
+  cacheDir: join(store, 'vite-cache'),
   root: dirname(fileURLToPath(new URL('../index.html', import.meta.url))),
   server: { host: '127.0.0.1', port: 5190, strictPort: true, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.factory-runs/**', '**/.secret*'] } },
   plugins: [

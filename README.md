@@ -29,7 +29,7 @@ pnpm install --frozen-lockfile
 pnpm factory:dashboard
 ```
 
-Open the [local dashboard](http://127.0.0.1:5190/factory/) to inspect the recorded stages and compare the covers. To watch agents attempt a fresh repair, sign in to the Claude Code CLI and select **Start agent repair**. The dashboard streams events from an isolated checkout. While the service is running, its local monitor also checks new commits for the cover regression every 30 seconds.
+Open [Demo cases](http://127.0.0.1:5190/factory/?view=demo) to compare the covers. [Operations](http://127.0.0.1:5190/factory/) shows the agent handoffs and run history. To watch agents attempt a fresh repair, sign in to the Claude Code CLI and select **Start cover repair run**. The dashboard streams events from an isolated checkout. While the service is running, its local monitor also checks new commits for the cover regression every 30 seconds.
 
 Two checks run locally without model credentials:
 
