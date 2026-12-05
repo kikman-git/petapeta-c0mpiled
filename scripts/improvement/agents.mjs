@@ -17,6 +17,8 @@ function agent(prompt, edit = false) {
     'claude',
     [
       '-p',
+      '--model',
+      'opus',
       '--restricted',
       '--strict-mcp-config',
       '--no-session-persistence',

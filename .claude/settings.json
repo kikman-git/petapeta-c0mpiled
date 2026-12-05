@@ -1,4 +1,5 @@
 {
+  "model": "opus",
   "permissions": {
     "allow": ["Bash(pnpm gate:*)", "Bash(pnpm test:*)", "Bash(pnpm check:*)", "Bash(pnpm eval:*)", "Bash(node scripts/factory/*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"]
   },

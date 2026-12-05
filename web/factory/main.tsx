@@ -52,8 +52,9 @@ const automation = [
   ],
   [
     'Open PR',
-    'GitHub receives the verified change for review. Monitoring resumes on the next scheduled run.',
+    'The factory opens a pull request for the tested change.',
   ],
+  ['PR review', 'The reviewer requests a merge, sends one correction back to coding and QA, or asks the owner for a decision. After release, monitoring checks production again.'],
 ];
 const stages = ['Signal', 'Reproduce', 'Fix', 'Verify'];
 const [before, after] = recordings.map((record) =>
@@ -88,7 +89,7 @@ function Factory() {
         <div className="roles">
           {automation.map(([name], i) => (
             <button key={name} aria-pressed={role === i} onClick={() => setRole(i)}>
-              {name} <span aria-hidden="true">{i === 4 ? '↺' : '→'}</span>
+              {name} <span aria-hidden="true">{i === automation.length - 1 ? '↺' : '→'}</span>
             </button>
           ))}
         </div>

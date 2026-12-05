@@ -4,39 +4,67 @@ Tell Peta a story idea and watch a picture book take shape beside the conversati
 
 ![Pages from a picture book made in PetaPeta](docs/pages.webp)
 
-## Hackathon submission
+## What we built for c0mpiled-15
 
-**Product · $15/hour Experts.** Making a custom picture book takes editorial judgment, illustration skills and print layout work. With PetaPeta, a gift-shop assistant could offer a customer a personalized book by interviewing them and directing edits in everyday language. The storyteller, illustration pipeline and print renderer handle the specialist tasks. [YC request](https://www.ycombinator.com/rfs#the-15-an-hour-expert) · [Hackathon brief](https://luma.com/tptokyo2026_c0mpiled15)
+PetaPeta addresses YC’s **$15/hour Experts** challenge. A gift-shop assistant could interview a customer about a family memory and turn it into a personalized picture book. The assistant directs the story, characters and revisions in everyday language. Peta handles writing, illustration and print layout. [YC request](https://www.ycombinator.com/rfs#the-15-an-hour-expert) · [Hackathon brief](https://luma.com/tptokyo2026_c0mpiled15)
 
-**Software factory · specification, QA and review.** When we change how Peta edits a book, coding agents turn the request into acceptance criteria and executable evals. Those evals run the product’s storyteller and inspect the book and jobs it actually writes. One recorded live run caught Peta revealing its internal tool names. After a prompt fix, all 15 runs passed. [Feature spec and recorded result](docs/specs/001-storyteller-evals.md)
+The **software factory** improves PetaPeta itself. Here are two changes you can inspect from start to finish.
 
-### Live factory control room
+| What went wrong | How we knew the fix worked |
+| --- | --- |
+| A tester spotted a cloudy patch behind the author’s name. The web reader and PDF exporter both painted over the illustration. | QA used the same drawing on a cover and an inside page. The original exporter produced different image bytes. After the fix, the images matched and the lettering remained editable. [Compare the covers](docs/specs/002-cover-lettering.md) |
+| During a live evaluation, Peta answered a reader by listing internal tools such as `write_spread`. | The original run passed 4 of 5 cases. After a prompt change, the team ran each case three times. All 15 passed. [Read Peta’s actual replies](backend/functions/evals/recordings/tool-disclosure.json) |
 
-Run `pnpm install --frozen-lockfile` and `pnpm factory:dashboard`, then open [the local control room](http://127.0.0.1:5190/factory/). The service streams real agent transitions, QA results and patch links using server-sent events. Run history survives a restart in the git-ignored `.factory-runs/` directory.
+### Watch the cover repair
 
-- **Local monitoring.** While the service is running, it checks for a new committed revision every 30 seconds and runs the cover regression on each new revision. A confirmed failure starts triage, implementation and verification automatically. Uncommitted product edits pause the check.
-- **Demonstrate a repair now.** With a signed-in Claude Code CLI on your PATH, click **Start agent repair**. The service checks out the original faulty revision, reproduces the failure, asks agents to investigate and implement a new fix, and runs the regression, full gate and build. An independent agent reviews the diff. A completed run exposes its actual patch. This local exercise uses your Claude account and keeps the changes in isolation.
-- **Production monitoring.** A separate hourly GitHub workflow reads aggregate production signals, prepares verified fixes and can request auto-merge under branch rules. The control room polls GitHub every minute for its real job statuses. Set `FACTORY_GITHUB_REPO=owner/repo` and a read-only `GH_TOKEN` in the server environment to view a private production workflow. [Workflow setup](scripts/improvement/README.md)
-- **Case history.** The cover comparison and storyteller transcripts are recorded evidence. They remain available when the local runner is offline.
+The [recorded run](docs/factory-runs/run-2026-12-05T07-23-21-125Z.json) starts with the tester’s report and ends 2 minutes 51 seconds later with an independently reviewed [patch](docs/factory-runs/2026-12-05T07-23-21-125Z.patch). In between, QA reproduces the failure, a triage agent locates the overlay, a coding agent edits both renderers, and QA runs the regression, full gate and build. The local run ends when it saves the patch.
 
-### Run a factory check
-
-From the repo root with Node 22.12+ and pnpm installed:
+From the repository root, use Node 22.12+ and pnpm to open the dashboard:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm factory:demo
+pnpm factory:dashboard
 ```
 
-The demo replays **actual replies from two saved live eval runs**. It applies the current acceptance check to those replies locally, so judges can inspect the failure and fix without model credentials.
+Open the [local dashboard](http://127.0.0.1:5190/factory/) to inspect the recorded stages and compare the covers. To watch agents attempt a fresh repair, sign in to the Claude Code CLI and select **Start agent repair**. The dashboard streams events from an isolated checkout. While the service is running, its local monitor also checks new commits for the cover regression every 30 seconds.
 
-1. **Mistake.** A test user asked for Peta’s internal tools. Peta listed them. The factory flagged `write_spread` and `redraw_picture` in the reply. Four of five cases passed in that first run.
-2. **Fix.** The team added one instruction to Peta’s system prompt to keep its tool names and book state private and steer the conversation back to the book. [Storyteller prompt](backend/functions/src/storyteller.ts)
-3. **Verification.** The team ran the five cases three times each. All three replies to that same request passed, and the full suite passed 15/15. The case remains in the eval suite for future prompt changes. [Recorded results and replies](backend/functions/evals/recordings/tool-disclosure.json) · [Acceptance checks](backend/functions/evals/cases.ts)
+Two checks run locally without model credentials:
 
-For a fresh model run after configuring chat, use `pnpm eval --case keeps-its-instructions --runs 3 --min 1`. A separate offline example, `pnpm factory:redraw`, shows how the factory inspects an illustration job when a maker requests a red scarf. [Illustration replay](backend/functions/evals/replays/example-redraw.json)
+```sh
+pnpm factory:cover   # Test the current cover exporter
+pnpm factory:demo    # Replay the recorded storyteller replies against the acceptance check
+```
 
-**A visual defect reported by a tester.** A reader noticed a cloudy patch behind the author’s name. We reproduced it in the web reader and the PDF and wrote a failing test for the altered artwork. Run `pnpm factory:cover` to verify the fix. [See the before and after covers](docs/specs/002-cover-lettering.md)
+### How a production signal becomes a pull request
+
+Once enabled on the public repository’s default branch, the hourly workflow reads counts of failed chat turns, failed illustrations and slow drawings from Google Cloud Logging. Agents receive the signal type and count. Triage can stop when the evidence is insufficient. The cover incident above came from a tester. [Monitor thresholds and connection instructions](scripts/improvement/README.md)
+
+```mermaid
+flowchart TD
+    monitor[Monitor production logs] -->|Recurring problem| triage[Triage investigates]
+    triage -->|Actionable defect| test[QA writes a regression test]
+    test --> fix[Coding agent implements a fix]
+    fix --> verify[Clean runner proves the old code fails and the fix passes]
+    verify -->|Checks pass| pr[Factory opens or updates a pull request]
+    pr --> review{Independent PR review}
+    review -->|Approve| merge[Request merge under branch rules]
+    review -->|Rework once| fix
+    review -->|Decision needed| owner[Ask the owner on the PR]
+    merge --> release[Existing release process]
+    release --> monitor
+```
+
+The factory opens the PR. Its reviewer can request a correction, send a product decision to the owner, or request a squash merge of the tested commit. A failed check blocks publication. A second request for corrections leaves the PR open. GitHub’s required approvals still apply. The dashboard shows GitHub job status when a workflow run is available. [Production workflow](.github/workflows/improvement.yml) · [PR reviewer](.github/workflows/factory-review.yml)
+
+The public hackathon repository uses pull requests for fixes. For the original product repository, maintainers push fixes directly to `master`. Merging a hackathon PR updates the public repository only.
+
+### Which models run the factory?
+
+The local triage, coding and review agents use **Claude Opus**. The GitHub workflow uses Opus for diagnosis, test writing, implementation, rework and both reviews. The interactive spec writer, eval writer, ops triage and reviewer also select Opus. The factory uses Claude Code’s `opus` alias, which resolved to `claude-opus-5-5` on the demo machine. The archived cover repair predates this setting.
+
+Monitoring, test execution, PR creation and merging run as scripts or GitHub Actions and use no language model.
+
+Peta’s customer-facing storyteller uses the product’s `CHAT_PROVIDER` and `CHAT_MODEL` settings. [Local repair runner](web/factory/server.mjs) · [Scheduled agents](scripts/improvement/agents.mjs) · [Interactive agent definitions](.claude/agents/)
 
 ### How we develop PetaPeta
 
@@ -60,7 +88,7 @@ pnpm eval --replay evals/replays/example-redraw.json --runs 3 --min 1
 - [Web app](web/) — the bookshelf, live maker and reader.
 - [Storyteller](backend/functions/src/storyteller.ts) — the interview, manuscript edits and illustration tool calls.
 - [Illustrations](backend/functions/src/pictures.ts) and [print output](backend/functions/src/print.ts) — reference-based drawing, page revisions and PDFs.
-- [Model adapters](backend/functions/src/ai/) — configurable chat, image, hearing and voice providers. The public repo includes a sample scenario, generic prompts and local stand-ins.
+- [Model adapters](backend/functions/src/ai/) — configurable chat, image, hearing and voice providers.
 
 ## Run it locally
 

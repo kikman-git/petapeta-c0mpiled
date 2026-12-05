@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+import coverRun from '../../docs/factory-runs/run-2026-12-05T07-23-21-125Z.json';
+import archivedPatch from '../../docs/factory-runs/2026-12-05T07-23-21-125Z.patch?url';
+
 interface Run {
   id: string;
   title: string;
@@ -16,6 +19,47 @@ interface Snapshot {
 
 const time = (stamp: string) =>
   new Date(stamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+const roles: Record<string, [string, string]> = {
+  Signal: ['Tester or monitor', 'Report the cover defect'],
+  Reproduce: ['QA', 'Prove the old cover fails'],
+  Triage: ['Triage agent', 'Trace the drawing code'],
+  Implement: ['Coding agent', 'Repair the web and PDF covers'],
+  Verify: ['QA', 'Run the regression, suite and build'],
+  Review: ['Review agent', 'Inspect the tested patch'],
+  Rework: ['Coding agent', 'Revise the patch from feedback'],
+  Result: ['Outcome', 'Read the verdict'],
+};
+
+function RunPath({ run }: { run: Run }) {
+  const [chosen, choose] = useState<number | null>(null);
+  const current = chosen ?? run.events.length - 1;
+  const event = run.events[current];
+  if (!event) return <p className="idle">Waiting for the first event…</p>;
+  return (
+    <div className="runpath">
+      <ol aria-label="Agent handoffs in time order">
+        {run.events.map((item, index) => (
+          <li key={item.at + item.stage + index}>
+            <button aria-current={index === current ? 'step' : undefined} onClick={() => choose(index)}>
+              <small>{index + 1} · {roles[item.stage]?.[0] ?? item.stage}</small>
+              <strong>{item.stage === 'Result' ? run.status : (roles[item.stage]?.[1] ?? item.stage)}</strong>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <section aria-live="polite" className="handoff">
+        <small>Step {current + 1} of {run.events.length} · {time(event.at)}</small>
+        <h3>{event.stage === 'Result' && run.status === 'verified' ? 'Reviewer approved the local patch' : roles[event.stage]?.[1] ?? event.stage}</h3>
+        {event.message.length > 420 ? (
+          <details><summary>Read the agent’s full report</summary><p>{event.message}</p></details>
+        ) : <p>{event.message}</p>}
+        {current < run.events.length - 1 && <button onClick={() => choose(current + 1)}>Next handoff →</button>}
+        {chosen !== null && run.status === 'running' && <button onClick={() => choose(null)}>Follow live</button>}
+      </section>
+    </div>
+  );
+}
 
 export function Live() {
   const [data, setData] = useState<Snapshot>();
@@ -34,7 +78,7 @@ export function Live() {
     return () => stream.close();
   }, []);
   const latest = data?.sessions.at(-1);
-  const run = data?.sessions.find((item) => item.id === selected) ?? latest;
+  const run: Run = data?.sessions.find((item) => item.id === selected) ?? latest ?? { ...coverRun, archived: true };
   const busy = latest?.status === 'running';
   async function start() {
     setStarting(true);
@@ -63,7 +107,7 @@ export function Live() {
       <div className="opgrid">
         <section className="eventpanel">
           <div className="ehead">
-            <h2>Agent activity</h2>
+            <h2>Follow a repair</h2>
             {data && data.sessions.length > 1 && (
               <select
                 aria-label="Run history"
@@ -78,60 +122,15 @@ export function Live() {
               </select>
             )}
           </div>
-          {run ? (
-            <>
-              <div className="runhead">
-                <strong>{run.title}</strong>
-                <span>
-                  {run.archived ? 'Recorded · ' : ''}
-                  {run.status}
-                </span>
-              </div>
-              <div className="run-stages" aria-label="Stages reached in this run">
-                {['Reproduce', 'Triage', 'Implement', 'Verify', 'Review'].map((stage) => (
-                  <span key={stage} data-reached={run.events.some((event) => event.stage === stage)}>
-                    {stage}
-                  </span>
-                ))}
-              </div>
-              <ol className="feed" aria-live="polite">
-                {[...run.events].reverse().map((e, i) => (
-                  <li key={i}>
-                    <time dateTime={e.at}>{time(e.at)}</time>
-                    <div>
-                      <strong>{e.stage}</strong>
-                      <p>
-                        {e.message.length > 420
-                          ? e.message
-                              .replace(/[*`]/g, '')
-                              .slice(
-                                0,
-                                e.message.indexOf('\n') > 0 ? Math.min(250, e.message.indexOf('\n')) : 175,
-                              ) + '…'
-                          : e.message}
-                      </p>
-                      {e.message.length > 420 && (
-                        <details>
-                          <summary>Read agent report</summary>
-                          <p>{e.message}</p>
-                        </details>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              {run.patch && (
-                <a className="patch" href={'/api/factory/patch/' + run.patch}>
-                  Inspect this run’s code changes ↗
-                </a>
-              )}
-            </>
-          ) : (
-            <p className="idle">
-              {connected
-                ? 'Waiting for a report. Start a repair to watch agents reproduce the cover failure and test a fresh fix.'
-                : 'Start the live service with pnpm factory:dashboard. Recorded cases are available below.'}
-            </p>
+          <div className="runhead">
+            <strong>{run.title}</strong>
+            <span>{run.status === 'running' ? 'Live run' : 'Saved run'} · {run.status}</span>
+          </div>
+          <RunPath key={run.id} run={run} />
+          {run.patch && (
+            <a className="patch" href={!connected && run.id === coverRun.id ? archivedPatch : '/api/factory/patch/' + run.patch}>
+              Inspect this run’s code changes ↗
+            </a>
           )}
         </section>
         <aside className="controls">

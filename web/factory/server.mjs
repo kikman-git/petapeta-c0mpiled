@@ -125,6 +125,8 @@ async function repair(base = 'f7e850c', detected = false) {
       'claude',
       [
         '-p',
+        '--model',
+        'opus',
         '--restricted',
         '--strict-mcp-config',
         '--no-session-persistence',

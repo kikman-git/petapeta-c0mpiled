@@ -423,20 +423,57 @@ footer a,
   }
 }
 
-.run-stages {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin: 8px 18px;
+.runpath {
+  margin: 0 18px;
 }
-.run-stages span {
-  flex: 1;
-  padding: 6px 2px;
-  border-top: 3px solid #d6dbce;
+.runpath ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  gap: 8px;
+  padding: 0;
+}
+.runpath li button {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  background: #f4f6ee;
+  border: 1px solid #cbd4c4;
+  border-radius: 6px;
+  padding: 9px;
+}
+.runpath li button[aria-current] {
+  background: #284d37;
+  color: white;
+}
+.runpath small {
   font-size: 12px;
-  color: #697361;
 }
-.run-stages span[data-reached='true'] {
-  border-color: #467353;
-  color: #294a33;
+.runpath strong {
+  font-size: 14px;
+}
+.handoff {
+  border-left: 3px solid #6f8968;
+  padding: 4px 12px;
+}
+.handoff h3, .handoff p {
+  margin: 5px 0;
+}
+.handoff p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.handoff summary {
+  cursor: pointer;
+}
+.handoff button {
+  margin: 8px 8px 0 0;
+  padding: 5px 10px;
+  background: white;
+  border: 1px solid #bac5b4;
+  border-radius: 4px;
 }
