@@ -228,50 +228,6 @@ footer a,
     font-size: 14px;
   }
 }
-.loop {
-  max-width: 1112px;
-  margin: 22px auto 0;
-  padding: 14px 22px;
-  background: #e8eddf;
-  border-radius: 8px;
-}
-.loophead,
-.roles {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.loophead {
-  justify-content: space-between;
-}
-.loophead h2 {
-  font-size: 17px;
-  margin: 0;
-}
-.loophead a {
-  font-size: 13px;
-}
-.roles {
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
-.roles button {
-  border: 0;
-  background: transparent;
-  padding: 5px 9px;
-  border-radius: 4px;
-}
-.roles button[aria-pressed='true'] {
-  background: #284d37;
-  color: white;
-}
-.roles span {
-  margin-left: 6px;
-}
-.loop p {
-  margin: 8px 0 0;
-  font-size: 14px;
-}
 .shell {
   padding-top: 24px;
 }
