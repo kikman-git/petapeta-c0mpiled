@@ -156,7 +156,7 @@ export function plan(book: Book, request: PictureRequest): { prompt: string; ref
         : `The front cover of "${book.title}". ${ONCE}`,
       `SCENE: ${cover.note || 'The hero in a moment from the story.'}`,
       !redo && cover.only && whoLine(cover.only),
-      `COMPOSITION: ${SHAPE_WORDS[page.shape]}. ${trimmedEdges(page.visible)} Leave room at the top for the title.`.trim(),
+      `COMPOSITION: ${SHAPE_WORDS[page.shape]}. ${trimmedEdges(page.visible)} Keep the top centre quiet for the title and the bottom centre quiet for the author credit. Carry the scene’s background naturally through both areas, with faces, hands and ornaments clear of the lettering.`.trim(),
       `CAST:\n${castOf(book, redo ? undefined : cover.only)}`, !redo && instruction && `Requested by the maker: ${instruction}`, `THE STORY, for context:\n${storyOf(book)}`].filter(Boolean).join('\n\n'),
     };
   }

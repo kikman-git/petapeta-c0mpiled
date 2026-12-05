@@ -69,3 +69,17 @@ export function blendOf(rgba: Colour): Blend {
   const mean = [0, 1, 2].map(channel => cells.reduce((sum, cell) => sum + cell[channel], 0) / cells.length);
   return { ink: darkInk ? mix(BASE_INK, toned(mean, 0.03), 0.5) : mix(CREAM, toned(mean, 0.85), 0.35), cells };
 }
+
+export function coverInk(rgba: Colour): string {
+  const levels: number[] = [];
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    if (rgba[i + 3]) levels.push(luminance(rgba, i));
+  }
+  if (!levels.length) return '#352925';
+  // The median keeps a few stars or ornaments from deciding the ink for the whole line.
+  levels.sort((a, b) => a - b);
+  const ground = levels[Math.floor(levels.length / 2)] + 0.05;
+  const darkContrast = ground / (luminance([53, 41, 37]) + 0.05);
+  const lightContrast = (luminance(CREAM) + 0.05) / ground;
+  return lightContrast > darkContrast ? '#fffdf8' : '#352925';
+}

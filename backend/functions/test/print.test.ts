@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { placeholder } from '../src/ai/fake';
 import { masterKey, type BlobStore } from '../src/blobs';
 import { BACK, COVER, shapeFor, TRIMS, type Book, type Format } from '../src/book';
@@ -96,3 +96,18 @@ for (const [font, family] of [['mincho', 'ZenOldMincho'], ['gothic', 'ZenKakuGot
     }
   });
 }
+
+test('front-cover lettering preserves the illustration beneath the title and credit', async () => {
+  const { book, blobs } = await printableBook('landscape');
+  const pageId = book.order.find(id => book.spreads[id].layout === 'classic')!;
+  book.order = [pageId];
+  book.cover = pageId;
+  const pdf = await PDFDocument.load(await buildBookPdf(book, blobs));
+  const images = pdf.getPages().slice(0, 2).map(page => {
+    const resources = page.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict);
+    const image = resources.lookup(resources.keys()[0]);
+    assert.ok(image instanceof PDFRawStream);
+    return image.getContents();
+  });
+  assert.ok(Buffer.from(images[0]).equals(images[1]), 'Front-cover rendering changed the illustration behind the lettering');
+});

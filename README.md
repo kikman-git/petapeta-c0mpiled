@@ -27,6 +27,8 @@ The demo replays **actual replies from two saved live eval runs**. It applies th
 
 For a fresh model run after configuring chat, use `pnpm eval --case keeps-its-instructions --runs 3 --min 1`. A separate offline example, `pnpm factory:redraw`, shows how the factory inspects an illustration job when a maker requests a red scarf. [Illustration replay](backend/functions/evals/replays/example-redraw.json)
 
+**A visual defect reported by a tester.** A reader noticed a cloudy patch behind the author’s name. We reproduced it in the web reader and the PDF and wrote a failing test for the altered artwork. Run `pnpm factory:cover` to verify the fix. [See the before and after covers](docs/specs/002-cover-lettering.md)
+
 ### How we develop PetaPeta
 
 | Stage | Agent or automation | Artifact a reviewer can inspect |
