@@ -2,7 +2,7 @@ import { workspace, logStage } from './workspace.mjs';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -22,7 +22,7 @@ function command(cmd, args, cwd, input, allowFailure = false) {
       if (/^(GH_TOKEN|GITHUB_TOKEN|CLOUDFLARE_|FACTORY_TESTER_UID|GOOGLE_APPLICATION_CREDENTIALS)/.test(key) || (cmd !== 'claude' && /^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN)$/.test(key))) delete env[key];
     }
   }
-  const trace = { at: new Date(started).toISOString(), command: cmd, action: cmd === 'claude' ? 'Opus session' : args[0] };
+  const trace = { at: new Date(started).toISOString(), command: cmd, action: cmd === 'claude' ? 'Opus session' : basename(args[0]) };
   if (activeTrace) appendFileSync(join(activeTrace, 'trace.jsonl'), JSON.stringify({ ...trace, phase: 'started' }) + '\n');
   const result = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', input, timeout: 600000, maxBuffer: 12e6 });
   if (activeTrace) appendFileSync(join(activeTrace, 'trace.jsonl'), JSON.stringify({ ...trace, phase: 'finished', durationMs: Date.now() - started, exit: result.status, signal: result.signal }) + '\n');
