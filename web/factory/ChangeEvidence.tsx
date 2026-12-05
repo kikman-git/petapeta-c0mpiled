@@ -35,6 +35,7 @@ export function ChangeEvidence({run}: {run: AgentRun}) {
   }, [base,run.kind]);
   const summary = cover ? 'Removed the haze behind cover lettering in the reader and PDF export.' :
     run.kind === 'release-record' ? run.title :
+    run.kind === 'browser' && patch && run.events.some(e => e.message.startsWith('FACTORY_UI_REGRESSION shelf-wordmark')) ? 'Kept the bookshelf brand name on one line alongside the credit balance and account controls.' :
     run.kind === 'browser' && patch ? 'Restored the visible credit balance on the signed-in screen that failed QA.' : undefined;
   if (!summary && !patch && run.kind !== 'browser') return null;
   return <section id="change-evidence" className="change-evidence"><h3>What changed</h3>

@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const store = join(root, '.factory-runs');
 mkdirSync(store, { recursive: true });
-const replay = process.argv.includes('--replay');
+const layoutReplay = process.argv.includes('--replay-wordmark');
+const replay = layoutReplay || process.argv.includes('--replay');
 const original = process.env.FACTORY_ORIGINAL_REPO;
 const url = 'https://github.com/kikman-git/petapeta-c0mpiled';
 if (process.env.JAVA_HOME) process.env.PATH = join(process.env.JAVA_HOME, 'bin') + ':' + process.env.PATH;
@@ -68,7 +69,7 @@ function promote(run) {
 }
 function cycle() {
   const id = new Date().toISOString().replace(/[:.]/g, '-');
-  const run = { id, kind: 'browser', pid: process.pid, title: replay ? 'Replay · missing bookshelf balance' : 'Signed-in credit balance', events: [] };
+  const run = { id, kind: 'browser', pid: process.pid, title: layoutReplay ? 'Replay · bookshelf wordmark wraps' : replay ? 'Replay · missing bookshelf balance' : 'Signed-in credit balance', events: [] };
   let work;
   let current = run;
   try {
@@ -87,12 +88,12 @@ function cycle() {
       }
     }
     run.base = git(root, 'rev-parse', replay ? 'HEAD' : 'origin/main');
-    record(run, 'Signal', (replay ? 'Isolated replay of the reported shelf omission. ' : 'Scheduled signed-in user journey. ') + 'Revision ' + run.base.slice(0, 8));
+    record(run, 'Signal', (layoutReplay ? 'Testing the reported bookshelf header layout in isolation. ' : replay ? 'Isolated replay of the reported shelf omission. ' : 'Scheduled signed-in user journey. ') + 'Revision ' + run.base.slice(0, 8));
     work = mkdtempSync(join(tmpdir(), 'petapeta-balance-'));
     git(root, 'clone', '-q', '--local', '--no-hardlinks', root, work);
     git(work, 'remote', 'remove', 'origin');
     git(work, 'checkout', '-q', '--detach', run.base);
-    if (replay) {
+    if (replay && !layoutReplay) {
       const file = join(work, 'web/src/Shelf.tsx');
       const before = readFileSync(file, 'utf8');
       const after = before.split('\n').filter(line => !line.includes('CreditBalance')).join('\n');
@@ -112,14 +113,14 @@ function cycle() {
     record(run, 'Reproduce', 'QA signs in on phone and desktop, opens the editor, changes the balance and reloads at zero.');
     const qa = command('pnpm', ['factory:balance'], qaRoot, undefined, true, 'before');
     if (qa.ok) { record(run, 'Result', 'Both synthetic accounts could see the correct balance throughout their journey.', 'passed'); return; }
-    const marker = qa.output.match(/^FACTORY_UI_REGRESSION credit-balance.*$/m)?.[0];
+    const marker = qa.output.match(/^FACTORY_UI_REGRESSION (?:credit-balance|shelf-wordmark).*$/m)?.[0];
     if (!marker) throw Error('Browser infrastructure failed before confirming a product defect. ' + qa.output.trim().slice(-420));
     record(run, 'Reproduce', marker);
     writeFileSync(join(activeTrace, 'observation.txt'), marker + '\n');
     let feedback = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       record(run, attempt ? 'Rework' : 'Implement', 'Local Claude Code Opus is repairing the UI against the failed observation.');
-      const diagnosis = opus(coding, 'QA observed: ' + marker + '. Read web/qa/balance.mjs. Fix the cause in the existing balance UI only. Preserve live wallet data, loading and retry behavior and translations. Leave tests, billing and permissions alone. ' + feedback, true);
+      const diagnosis = opus(coding, 'QA observed: ' + marker + '. Read web/qa/balance.mjs. Fix the reported issue in the existing UI. Preserve the full brand name on one line and keep the controls visible. Preserve live wallet data, loading and retry behavior and translations. Leave tests, billing and permissions alone. ' + feedback, true);
       writeFileSync(join(activeTrace, 'implementation.txt'), diagnosis);
       git(coding, 'add', '-A');
       const patch = command('node', [join(root, 'scripts/improvement/ui-patch.mjs')], coding).raw;
@@ -163,7 +164,7 @@ function cycle() {
       if (verdict !== 'APPROVE') { record(run, 'Result', review || 'Review needs investigation.', 'decision'); return; }
       run.patch = id + '.patch';
       writeFileSync(join(store, run.patch), patch);
-      if (replay) { record(run, 'Result', 'QA reproduced the missing number, verified the agent’s patch and received independent approval. Replay ended before publication.', 'verified'); return; }
+      if (replay) { record(run, 'Result', 'QA reproduced the UI regression, verified the agent’s patch and received independent approval. Replay ended before publication.', 'verified'); return; }
       git(coding, '-c', 'user.name=petapeta-factory', '-c', 'user.email=factory@users.noreply.github.com', 'commit', '-qm', 'Restore the signed-in credit balance', '-m', 'Local-Opus-Review: APPROVE');
       run.commit = git(coding, 'rev-parse', 'HEAD');
       git(root, 'fetch', '-q', coding, 'HEAD:refs/factory/repairs/' + run.commit);
