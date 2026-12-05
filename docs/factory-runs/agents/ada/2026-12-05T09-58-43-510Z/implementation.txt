@@ -1,0 +1,11 @@
+I fixed it with a CSS-only change in `web/src/app.css:42-43`, but I haven't run the QA script, so it isn't verified yet.
+
+**Cause:** On the 390px shelf screen, the header controls (credit balance, language toggle, sign-out) take up most of the bar. The wordmark was allowed to shrink, so "ぺたぺた" broke onto a second line, which is what `balance.mjs` checks for.
+
+**Fix:**
+- `.wordmark` now has `flex-shrink: 0; white-space: nowrap`, so the brand name keeps its full width and stays on one line.
+- `.bar-actions` now has `min-width: 0`. It already had `flex-wrap: wrap`, so at narrow widths the controls wrap onto a second row instead of squeezing the wordmark. At 390px, I'd expect the balance and language toggle to stay on the first row and the sign-out button to move to a second row, all still visible.
+
+I didn't change `CreditBalance`, the wallet data, loading/retry handling, translations, tests, billing or permissions. Only the bookshelf header uses `.wordmark`, so the editor screen isn't affected.
+
+The script needs the Firestore and Auth emulators (`GCLOUD_PROJECT=demo-…`, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8180`), which I didn't start. To confirm the fix, run `node web/qa/balance.mjs` with the emulators running. It should pass at both 390px (Japanese) and 1280px (English).

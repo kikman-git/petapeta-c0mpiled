@@ -1,0 +1,12 @@
+{"at":"2026-12-05T09:58:52.876Z","command":"pnpm","action":"factory:balance","phase":"started"}
+{"at":"2026-12-05T09:58:52.876Z","command":"pnpm","action":"factory:balance","phase":"finished","durationMs":19468,"exit":1,"signal":null}
+{"at":"2026-12-05T09:59:42.328Z","command":"git","action":"restore","phase":"started"}
+{"at":"2026-12-05T09:59:42.328Z","command":"git","action":"restore","phase":"finished","durationMs":201,"exit":0,"signal":null}
+{"at":"2026-12-05T09:59:42.529Z","command":"git","action":"apply","phase":"started"}
+{"at":"2026-12-05T09:59:42.529Z","command":"git","action":"apply","phase":"finished","durationMs":8,"exit":0,"signal":null}
+{"at":"2026-12-05T09:59:42.538Z","command":"pnpm","action":"factory:balance","phase":"started"}
+{"at":"2026-12-05T09:59:42.538Z","command":"pnpm","action":"factory:balance","phase":"finished","durationMs":16946,"exit":0,"signal":null}
+{"at":"2026-12-05T09:59:59.485Z","command":"pnpm","action":"gate","phase":"started"}
+{"at":"2026-12-05T09:59:59.485Z","command":"pnpm","action":"gate","phase":"finished","durationMs":14000,"exit":0,"signal":null}
+{"at":"2026-12-05T10:00:13.486Z","command":"pnpm","action":"build","phase":"started"}
+{"at":"2026-12-05T10:00:13.486Z","command":"pnpm","action":"build","phase":"finished","durationMs":2292,"exit":0,"signal":null}

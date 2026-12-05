@@ -1,0 +1,25 @@
+[
+  {
+    "command": "pnpm factory:balance",
+    "exit": 0,
+    "evidence": [
+      "Verified first sign-in, balance changes, editor and zero after refresh in Japanese and English."
+    ]
+  },
+  {
+    "command": "pnpm gate",
+    "exit": 0,
+    "evidence": [
+      "ℹ tests 3",
+      "ℹ tests 54",
+      "✔ gate passed: leak-scan ok 0s, typecheck ok 2s, typecheck-evals ok 0s, tester-signals ok 0s, unit-tests ok 12s"
+    ]
+  },
+  {
+    "command": "pnpm build",
+    "exit": 0,
+    "evidence": [
+      "✓ built in 546ms"
+    ]
+  }
+]

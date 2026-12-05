@@ -1,0 +1,8 @@
+I'd approve this. The failure came from the 390px shelf check, which needs the "ぺたぺた" wordmark to stay on one line and fully on screen. The patch fixes that in the right place:
+
+- **Wordmark:** `flex-shrink: 0` and `white-space: nowrap` in `web/src/app.css:43` stop the brand name from being squeezed or wrapped.
+- **Action group:** `min-width: 0` on `.bar-actions` lets the credit balance and account buttons wrap instead of pushing the wordmark aside.
+
+QA's `factory:balance` run also checks that the balance label stays in view, so the change didn't break that. The change is small and only affects the shelf header (`Shelf.tsx:44-50`). There's no product question here.
+
+APPROVE

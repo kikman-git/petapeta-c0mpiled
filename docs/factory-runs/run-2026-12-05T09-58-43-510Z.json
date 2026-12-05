@@ -1,0 +1,88 @@
+{
+  "id": "2026-12-05T09-58-43-510Z",
+  "kind": "browser",
+  "title": "Replay · bookshelf wordmark wraps",
+  "events": [
+    {
+      "stage": "Signal",
+      "message": "Testing the reported bookshelf header layout in isolation. Revision 5e7943f4",
+      "at": "2026-12-05T09:58:43.517Z",
+      "agent": "scout",
+      "next": "QA will try to reproduce the reported issue."
+    },
+    {
+      "stage": "Reproduce",
+      "message": "QA signs in on phone and desktop, opens the editor, changes the balance and reloads at zero.",
+      "at": "2026-12-05T09:58:52.874Z",
+      "agent": "quinn",
+      "next": "If QA confirms the defect, hand the observation to the repair workflow. Otherwise record the result.",
+      "trigger": {
+        "agent": "scout",
+        "stage": "Signal",
+        "at": "2026-12-05T09:58:43.517Z"
+      }
+    },
+    {
+      "stage": "Reproduce",
+      "message": "FACTORY_UI_REGRESSION shelf-wordmark { width: 390, route: 'shelf', expected: 100 }",
+      "at": "2026-12-05T09:59:12.345Z",
+      "agent": "quinn",
+      "next": "If QA confirms the defect, hand the observation to the repair workflow. Otherwise record the result.",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Reproduce",
+        "at": "2026-12-05T09:58:52.874Z"
+      }
+    },
+    {
+      "stage": "Implement",
+      "message": "Local Claude Code Opus is repairing the UI against the failed observation.",
+      "at": "2026-12-05T09:59:12.346Z",
+      "agent": "ada",
+      "next": "Hand the candidate patch to Quinn for independent verification.",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Reproduce",
+        "at": "2026-12-05T09:59:12.345Z"
+      }
+    },
+    {
+      "stage": "Verify",
+      "message": "QA is testing the proposed patch in Chromium and running the project gate and build.",
+      "at": "2026-12-05T09:59:42.328Z",
+      "agent": "quinn",
+      "next": "If the checks pass, send the tested diff to Ren. A failed check can return the patch to Ada.",
+      "trigger": {
+        "agent": "ada",
+        "stage": "Implement",
+        "at": "2026-12-05T09:59:12.346Z"
+      }
+    },
+    {
+      "stage": "Review",
+      "message": "A separate read-only Opus session is reviewing the tested diff.",
+      "at": "2026-12-05T10:00:15.778Z",
+      "agent": "ren",
+      "next": "Record the verdict. Approval can advance the patch, rework returns it to Ada, and an unresolved decision stays open.",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Verify",
+        "at": "2026-12-05T09:59:42.328Z"
+      }
+    },
+    {
+      "stage": "Result",
+      "message": "QA reproduced the UI regression, verified the agent’s patch and received independent approval. Replay ended before publication.",
+      "at": "2026-12-05T10:00:27.613Z",
+      "agent": "ren",
+      "trigger": {
+        "agent": "ren",
+        "stage": "Review",
+        "at": "2026-12-05T10:00:15.778Z"
+      }
+    }
+  ],
+  "base": "5e7943f4bd87a98b3deb9bdde9aec3ce3ec5647f",
+  "status": "verified",
+  "patch": "2026-12-05T09-58-43-510Z.patch"
+}

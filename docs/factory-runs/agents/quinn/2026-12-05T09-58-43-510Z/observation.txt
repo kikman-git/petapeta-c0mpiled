@@ -1,0 +1,1 @@
+FACTORY_UI_REGRESSION shelf-wordmark { width: 390, route: 'shelf', expected: 100 }

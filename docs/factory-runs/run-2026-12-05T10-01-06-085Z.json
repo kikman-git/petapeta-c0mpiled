@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-05T10-01-06-085Z",
+  "kind": "release-record",
+  "title": "Keep ぺたぺた on one line in the bookshelf header",
+  "status": "deployed",
+  "url": "/factory/?run=2026-12-05T09-58-43-510Z#change-evidence",
+  "events": [
+    {
+      "at": "2026-12-05T10:01:06.085Z",
+      "stage": "Production release",
+      "agent": "robin",
+      "message": "Verified original master 1b42a0c serves the tested bookshelf CSS. The linked QA replay contains both mobile screenshots."
+    }
+  ]
+}

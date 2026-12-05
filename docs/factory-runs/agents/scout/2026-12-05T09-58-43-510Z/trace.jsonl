@@ -1,0 +1,16 @@
+{"at":"2026-12-05T09:58:43.518Z","command":"git","action":"clone","phase":"started"}
+{"at":"2026-12-05T09:58:43.518Z","command":"git","action":"clone","phase":"finished","durationMs":240,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:43.759Z","command":"git","action":"remote","phase":"started"}
+{"at":"2026-12-05T09:58:43.759Z","command":"git","action":"remote","phase":"finished","durationMs":10,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:43.769Z","command":"git","action":"checkout","phase":"started"}
+{"at":"2026-12-05T09:58:43.769Z","command":"git","action":"checkout","phase":"finished","durationMs":73,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:43.842Z","command":"git","action":"clone","phase":"started"}
+{"at":"2026-12-05T09:58:43.842Z","command":"git","action":"clone","phase":"finished","durationMs":161,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:44.004Z","command":"git","action":"remote","phase":"started"}
+{"at":"2026-12-05T09:58:44.004Z","command":"git","action":"remote","phase":"finished","durationMs":8,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:44.012Z","command":"git","action":"clone","phase":"started"}
+{"at":"2026-12-05T09:58:44.012Z","command":"git","action":"clone","phase":"finished","durationMs":165,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:44.177Z","command":"git","action":"remote","phase":"started"}
+{"at":"2026-12-05T09:58:44.177Z","command":"git","action":"remote","phase":"finished","durationMs":8,"exit":0,"signal":null}
+{"at":"2026-12-05T09:58:44.185Z","command":"pnpm","action":"install","phase":"started"}
+{"at":"2026-12-05T09:58:44.185Z","command":"pnpm","action":"install","phase":"finished","durationMs":8688,"exit":0,"signal":null}
