@@ -127,6 +127,7 @@ export function Live() {
     </section>
     {activeAgent && <section className="agent-work" aria-label={activeAgent.name+' workspace'}><div className="map-head"><div><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p></div>
       <button onClick={()=>selectAgent('')} aria-label="Close agent workspace">Close</button></div>
+      {(run.kind === 'browser' || run.patch || run.kind === 'release-record') && <a href="#change-evidence">View changes and evidence ↓</a>}
       <h4>Current activity</h4>{!live ? <p>Connection offline. Showing the last received events.</p> : !agentTasks.length ? <p>Idle · no active assignment recorded.</p> : agentTasks.map(r=><p key={r.id}><b>{r.title}</b> · {r.status}<br/>{r.events.at(-1)?.message} {r.id !== run.id && <button onClick={()=>setSelected(r.id)}>Inspect active assignment</button>}</p>)}
       {agentLast ? <>
         <ol className="agent-timeline">{agentEvents.map((e,i)=><li key={i}><small>{new Date(e.at).toLocaleTimeString()} · {e.stage}</small>

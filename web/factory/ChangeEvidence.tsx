@@ -37,7 +37,7 @@ export function ChangeEvidence({run}: {run: AgentRun}) {
     run.kind === 'release-record' ? run.title :
     run.kind === 'browser' && patch ? 'Restored the visible credit balance on the signed-in screen that failed QA.' : undefined;
   if (!summary && !patch && run.kind !== 'browser') return null;
-  return <section className="change-evidence"><h3>What changed</h3>
+  return <section id="change-evidence" className="change-evidence"><h3>What changed</h3>
     <p>{summary || (patch ? 'A repair patch was recorded.' : 'No completed repair recorded for this run.')}</p>
     {files.length > 0 && <ul>{files.map(file => <li key={file}><code>{file}</code></li>)}</ul>}
     {patch && <a href={patch}>Read the patch ↗</a>}

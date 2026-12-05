@@ -83,6 +83,8 @@ pnpm factory:status --run RUN_ID
 pnpm factory:worker --replay
 ```
 
+Select a repair in Run history to see what changed, the affected files and the tested diff. New balance repairs also capture the failing browser assertion and the same checkpoint on the candidate. Open either image at full size in the local dashboard. Screenshots use synthetic accounts and stay in the local run workspace.
+
 In this [two-minute balance replay](docs/factory-runs/run-2026-12-05T09-17-13-928Z.json), Quinn’s failing phone check triggered Ada. Quinn then verified the [agent-written patch](docs/factory-runs/2026-12-05T09-17-13-928Z.patch) in a separate checkout. Ren inspected the tested source and [approved it](docs/factory-runs/agents/ren/2026-12-05T09-17-13-928Z/review.txt).
 
 The operator dashboard shows active work, decisions and failures, and local and GitHub run history. The agent map follows an active run or a run you select. Solid arrows show recorded handoffs and dashed arrows show possible routes. Select an agent to see its current assignment, incoming and outgoing handoffs, next declared workflow step, and timestamped commands. Select a run to follow the handoffs. The replay reintroduces the observed shelf omission in a temporary checkout. The agents run normally and end the replay after review. Local workspaces and credentials stay under the ignored `.factory-runs/` directory.
