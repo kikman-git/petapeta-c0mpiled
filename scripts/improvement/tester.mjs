@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -15,6 +15,7 @@ const requireBackend = createRequire(new URL('../../backend/package.json', impor
 const firebase = path => requireBackend('firebase-tools/lib/' + path);
 const { FACTORY_TESTER_UID: owner, FACTORY_LOG_PROJECT: project } = process.env;
 if (!owner || !project) throw Error('Set FACTORY_TESTER_UID and FACTORY_LOG_PROJECT for the internal tester.');
+const hosted = process.argv.includes('--github');
 const db = '/projects/' + encodeURIComponent(project) + '/databases/(default)/documents';
 await mkdir(store, { recursive: true });
 async function load() {
@@ -30,7 +31,7 @@ async function scan() {
   const state = await load();
   const started = Date.now();
   const weekAgo = started - 7 * 86400000;
-  const since = Math.max(weekAgo, state.checked - 3600000);
+  const since = hosted ? started - 2 * 3600000 : Math.max(weekAgo, state.checked - 3600000);
   const auth = firebase('auth');
   await firebase('requireAuth').requireAuth({ ...auth.getProjectDefaultAccount(root + 'backend') });
   const client = new (firebase('apiv2').Client)({ urlPrefix: 'https://firestore.googleapis.com', apiVersion: 'v1' });
@@ -73,6 +74,18 @@ async function scan() {
     group.count++;
     group.latest = Math.max(group.latest, item.at);
   }
+  if (hosted) {
+    for (const topic of Object.keys(groups)) {
+      const count = Object.values(state.seen).filter(item => item.topic === topic && item.at >= started - 3600000).length;
+      if (!count) continue;
+      const signal = 'edit-' + topic;
+      const branches = JSON.parse(execFileSync('gh', ['pr', 'list', '--state', 'open', '--search', 'head:factory/' + signal + '-', '--json', 'headRefName'], { encoding: 'utf8' }));
+      if (branches.some(pr => pr.headRefName.startsWith('factory/' + signal + '-'))) continue;
+      await appendFile(process.env.GITHUB_OUTPUT, 'signal=' + signal + '\ncount=' + Math.min(count, 100) + '\n');
+      break;
+    }
+    return;
+  }
   await save(state);
   for (const [topic, group] of Object.entries(groups)) {
     if (state.proposals[topic]?.through >= group.latest) continue;
@@ -82,7 +95,7 @@ async function scan() {
     const source = await mkdtemp(join(tmpdir(), 'petapeta-tester-triage-'));
     let proposal;
     try {
-      const archive = execFileSync('git', ['archive', 'HEAD', 'backend/functions/src', 'web/src'], { cwd: root });
+      const archive = execFileSync('git', ['archive', 'HEAD', 'backend/functions/src', 'web/src'], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
       execFileSync('tar', ['-xf', '-', '-C', source], { input: archive });
       proposal = execFileSync('claude', ['-p', '--model', 'opus', '--restricted', '--strict-mcp-config', '--no-session-persistence',
       '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--max-budget-usd', '2'], {
@@ -99,8 +112,8 @@ do {
   try { await scan(); }
   catch (error) {
     console.error('Tester scan failed:', error.name, 'Check Firebase access and the local Claude login.');
-    if (process.argv.includes('--once')) process.exitCode = 1;
+    if (hosted || process.argv.includes('--once')) process.exitCode = 1;
   }
-  if (process.argv.includes('--once')) break;
+  if (hosted || process.argv.includes('--once')) break;
   await delay(15 * 60000);
 } while (true);

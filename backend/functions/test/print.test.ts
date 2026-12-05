@@ -120,7 +120,8 @@ test('front-cover export applies the chosen ink only to the author credit', asyn
     const doc = await PDFDocument.load(bytes);
     const contents = doc.getPage(0).node.Contents() as PDFArray;
     const operators = contents.asArray().map(ref => {
-      const stream = doc.context.lookup(ref, PDFRawStream);
+      const stream = doc.context.lookup(ref);
+      assert.ok(stream instanceof PDFRawStream);
       return Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
     }).join('\n');
     assert.equal(operators.match(/^1 0 1 rg$/gm)?.length, 1);

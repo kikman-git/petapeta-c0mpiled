@@ -11,9 +11,11 @@ jobs:
     if: vars.FACTORY_ENABLED == 'true' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions: { contents: read, pull-requests: read, id-token: write }
+    env:
+      HAS_TESTER: ${{ secrets.FACTORY_TESTER_UID != '' }}
     outputs:
-      signal: ${{ steps.scan.outputs.signal }}
-      count: ${{ steps.scan.outputs.count }}
+      signal: ${{ steps.tester.outputs.signal || steps.scan.outputs.signal }}
+      count: ${{ steps.tester.outputs.count || steps.scan.outputs.count }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -22,7 +24,23 @@ jobs:
           workload_identity_provider: ${{ vars.FACTORY_WIF_PROVIDER }}
           service_account: ${{ vars.FACTORY_LOG_READER }}
       - uses: google-github-actions/setup-gcloud@v3
+      - if: env.HAS_TESTER == 'true'
+        uses: pnpm/action-setup@v4
+      - if: env.HAS_TESTER == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: env.HAS_TESTER == 'true'
+        run: pnpm install --frozen-lockfile
+      - id: tester
+        if: env.HAS_TESTER == 'true'
+        continue-on-error: true
+        run: node --experimental-strip-types scripts/improvement/tester.mjs --github
+        env:
+          FACTORY_TESTER_UID: ${{ secrets.FACTORY_TESTER_UID }}
+          FACTORY_LOG_PROJECT: ${{ vars.FACTORY_LOG_PROJECT }}
+          GH_TOKEN: ${{ github.token }}
       - id: scan
+        if: steps.tester.outputs.signal == ''
         run: node scripts/improvement/observe.mjs
         env:
           LOG_PROJECT: ${{ vars.FACTORY_LOG_PROJECT }}
