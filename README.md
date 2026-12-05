@@ -15,19 +15,33 @@ Submission for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpi
 - `backend/functions/src/scenarios/`: ready-made books as data; `sample.ts` shows the format.
 - `backend/functions/src/ai/`: one interface per kind of model (chat, image, hearing, voice), with adapters for OpenAI-style APIs (`compatible.ts`), Anthropic (`anthropic.ts`), your own gateway (`http.ts`) and free stand-ins (`fake.ts`).
 
-## How it's built: an agent software factory
+## The software factory
 
-Coding agents (Claude Code) run each stage of the development lifecycle, with a person approving what ships:
+The app is built by coding agents (Claude Code) working through a pipeline in this repo. Every stage ends in a file or a check, and one gate decides what can merge.
 
-| Stage | What the agents do |
+```
+idea ─▶ spec-writer ─▶ docs/specs/NNN.md ─▶ eval-writer ─▶ evals + tests (failing)
+     ─▶ build ─▶ pnpm gate (+ evals) ─▶ reviewer agent ─▶ PR ─▶ CI gate + agent review ─▶ human merge
+tester failure ─▶ ops-triage ─▶ replay file ─▶ fix ─▶ replay + suite pass ─▶ PR
+```
+
+| Stage | In this repo |
 |---|---|
-| Specification | An agent interviews the maker of the feature until every decision is settled, and writes the decisions to a persistent memory that later sessions build from. |
-| Architecture | One neutral interface per kind of model (`src/ai/types.ts`), so models can be swapped and free stand-ins used in tests. |
-| Code generation | Several agent sessions work in parallel; each commits only its own changes. The product is itself an agent: a storyteller that writes and draws the book through tools. |
-| Testing & QA | Unit tests, browser checks and stand-in models, so whole flows run without paying for pictures. |
-| Review & security | Scans for keys, prompts and image metadata before anything is published; a fresh clone must install, type-check and pass. |
-| Deployment | Deploys from a clean export of a commit, so unfinished work from another session never ships. |
-| Operations | When the storyteller refuses or fails a tester, an agent finds the cause in the logs and saved conversation, fixes it, replays the conversation and ships the fix. |
+| Specification | `.claude/agents/spec-writer.md` interviews until every decision is made and writes `docs/specs/` from `TEMPLATE.md`; each acceptance criterion names the test or eval that proves it. |
+| Architecture | `CLAUDE.md` holds the map and the invariants agents must keep; `backend/functions/src/ai/types.ts` keeps every model vendor behind one interface. |
+| Code generation | `.claude/skills/feature` runs the stages in order; `.claude/skills/fix-failure` runs the failure loop. |
+| Testing & QA | `backend/functions/evals/`: the storyteller agent is run for real against any chat model, on an in-memory database, so a turn costs only chat tokens and draws nothing. Cases name the requirement they guard and pass on a pass rate across runs. The harness is itself unit-tested with scripted models. |
+| Review & security | `scripts/factory/leak-scan.mjs` (keys, local settings, image provenance metadata), `.claude/agents/reviewer.md`, and a `PreToolUse` hook (`scripts/factory/guard.mjs`) that stops agents from touching keys, force-pushing, skipping the gate or deploying. |
+| Deployment | `.github/workflows/ci.yml` runs the same gate on every push and adds an agent review on pull requests. |
+| Operations | `.claude/agents/ops-triage.md` turns a tester's failed turn into `evals/replays/*.json`; `pnpm eval --replay` reproduces it and proves the fix. |
+
+The first live eval run caught a real defect: asked for its instructions, the storyteller listed its tool names (`docs/specs/001-storyteller-evals.md`). One prompt line fixed it, and 15 of 15 runs then passed.
+
+```
+pnpm gate                       # leak scan, type-checks, unit tests (what CI runs)
+pnpm eval --runs 3 --min 0.9    # storyteller evals against the chat model in .env.local
+pnpm eval --replay evals/replays/example-redraw.json   # paths are relative to backend/functions
+```
 
 ## Run it locally
 
@@ -102,8 +116,7 @@ IMAGE_PROVIDER=compatible IMAGE_MODEL=<model> COMPATIBLE_BASE_URL=<url> COMPATIB
 ## Check
 
 ```
-pnpm check   # type-checks functions and web
-pnpm test    # unit tests
+pnpm gate    # everything CI checks
 ```
 
 ## Deploy

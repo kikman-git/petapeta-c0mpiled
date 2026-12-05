@@ -1,0 +1,13 @@
+{
+  "id": "replay:example-redraw",
+  "book": {
+    "lang": "en", "title": "Bruno Goes Out", "author": "Sam", "cast": "HERO: a small brown dog.", "format": "landscape", "font": "gothic",
+    "look": 0, "looks": [{ "id": "watercolor", "name": "Watercolour" }], "order": ["a"],
+    "spreads": { "a": { "layout": "classic", "words": "Bruno wakes up.", "note": "A small dog stretching in bed." } },
+    "pictures": { "look0": "a/1111111111111111111111111111111111111111111111111111111111111111", "sheet": "a/2222222222222222222222222222222222222222222222222222222222222222", "a": "a/3333333333333333333333333333333333333333333333333333333333333333" },
+    "history": { "a": ["a/3333333333333333333333333333333333333333333333333333333333333333"] }
+  },
+  "history": [],
+  "say": "Can you give him a red scarf?",
+  "focus": "a"
+}

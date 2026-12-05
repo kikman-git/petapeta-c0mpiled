@@ -13,3 +13,4 @@ backend/**/.env*
 !backend/**/.env.example
 backend/**/.secret*
 !backend/**/.secret.example
+backend/functions/evals/reports/

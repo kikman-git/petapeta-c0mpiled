@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch --preserveWatchOutput",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "eval": "tsx evals/run.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
