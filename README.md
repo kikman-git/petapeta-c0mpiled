@@ -4,7 +4,7 @@ PetaPeta turns a conversation into a print-ready picture book. Tell Peta who the
 
 [Watch the hackathon demo on YouTube](https://youtu.be/9dHBlJB2uNs) · [Try PetaPeta](https://petapeta-dev.pages.dev/)
 
-[![Cover of きみへの言葉を探して, showing a panda astronaut carrying a red flower](docs/panda-love-letter.jpg)](docs/panda-love-letter.jpg)
+![Four scenes from the panda’s love letter: beach volleyball, a heart-shaped flower, a rocket, and the panda giving the rabbit a tulip](docs/pages.webp)
 
 *きみへの言葉を探して · Searching for Words for You. A panda travels to Mercury looking for the words to tell a rabbit he loves her. The maker left the last page blank to finish the letter by hand.*
 
