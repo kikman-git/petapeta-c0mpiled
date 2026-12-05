@@ -1,0 +1,8 @@
+I approve. The patch puts the existing `CreditBalance` component back into the Shelf header (`web/src/Shelf.tsx`), which addresses the regression where the balance was missing on the shelf screen.
+
+- **Props match:** `CreditBalance` takes `uid` and `t`. `key={uid}` resets it cleanly when a different user signs in.
+- **Data and errors:** it reads from `watchCredits`, unsubscribes on cleanup, and offers a retry if loading fails.
+- **390px width:** `.bar-actions` wraps and `.credits` doesn't break mid-line, so it should fit. I checked the CSS but didn't render it.
+- **QA:** the balance check, gate (52 tests) and build all exited 0.
+
+APPROVE

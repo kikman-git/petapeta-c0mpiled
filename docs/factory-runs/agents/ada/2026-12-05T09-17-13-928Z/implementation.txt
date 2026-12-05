@@ -1,0 +1,12 @@
+I fixed it, but I haven't run anything: no QA script, no type-check, no browser. The next step is to run `web/qa/balance.mjs` against the emulator.
+
+**Cause:** the shelf page never showed the balance. The `CreditBalance` component was only used in the editor header (`web/src/Maker.tsx:93`). The shelf header (`web/src/Shelf.tsx`) had just the language toggle and sign-out, so the first QA check (100 credits on the shelf at 390px, in Japanese) found nothing in the header.
+
+**Fix:** two small edits in `web/src/Shelf.tsx`. I imported the existing `CreditBalance` and put it first in the shelf header's buttons area (`bar-actions`), wired up the same way as in the editor (`<CreditBalance key={uid} uid={uid} t={t} />`). It's the same component, so it keeps:
+- **Live wallet data:** it still updates from the user's credit record, and falls back to the wallet lookup when no number is there yet.
+- **Loading and retry:** the loading text, the "unavailable" state and the retry button are unchanged.
+- **Translations:** it uses the existing `creditsLeft`, `balanceLoading`, `balanceRetry` and `creditsHint` text, so Japanese and English both match what the test expects.
+
+**Layout at 390px:** I didn't change the CSS. The buttons area already wraps (`flex-wrap: wrap`) and the balance label stays on one line. By my estimate the Japanese label (about 150px) fits beside the logo, so it should stay fully on screen, but I haven't checked this in a browser.
+
+I didn't touch tests, billing or permissions.

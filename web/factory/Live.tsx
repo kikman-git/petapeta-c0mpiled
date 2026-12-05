@@ -30,8 +30,8 @@ function Workspace({ id, agent }: { id: string; agent: string }) {
 export function Live() {
   const [state, setState] = useState<Snapshot>();
   const [live, setLive] = useState(false);
-  const [selected, setSelected] = useState('');
-  const [agent, selectAgent] = useState('');
+  const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('run') || '');
+  const [agent, selectAgent] = useState(() => new URLSearchParams(location.search).get('agent') || '');
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -40,6 +40,12 @@ export function Live() {
     stream.onerror = () => setLive(false);
     return () => stream.close();
   }, []);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (selected) url.searchParams.set('run', selected); else url.searchParams.delete('run');
+    if (agent) url.searchParams.set('agent', agent); else url.searchParams.delete('agent');
+    history.replaceState(null, '', url);
+  }, [selected, agent]);
   const sessions: Run[] = state?.sessions.length ? state.sessions : [coverRun];
   const sorted = sessions.slice().reverse();
   const remotes = state?.githubRuns ?? [];

@@ -1,0 +1,1 @@
+FACTORY_UI_REGRESSION credit-balance { width: 390, route: 'shelf', expected: 100 }

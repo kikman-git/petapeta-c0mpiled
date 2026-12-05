@@ -81,6 +81,8 @@ pnpm factory:status --run RUN_ID
 pnpm factory:worker --replay
 ```
 
+In this [two-minute balance replay](docs/factory-runs/run-2026-12-05T09-17-13-928Z.json), Quinn’s failing phone check triggered Ada. Quinn then verified the [agent-written patch](docs/factory-runs/2026-12-05T09-17-13-928Z.patch) in a separate checkout. Ren inspected the tested source and [approved it](docs/factory-runs/agents/ren/2026-12-05T09-17-13-928Z/review.txt).
+
 The operator dashboard shows active work, decisions and failures, and local and GitHub run history. Select an agent to see its responsibility, assignment, event log and available command traces or patches. Select a run to follow the handoffs. The replay reintroduces the observed shelf omission in a temporary checkout. The agents run normally and end the replay after review. Local workspaces and credentials stay under the ignored `.factory-runs/` directory.
 
 ### When a successful chat leaves the book unchanged
