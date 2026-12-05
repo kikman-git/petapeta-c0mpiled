@@ -6,7 +6,7 @@ export interface AgentEvent {
   trigger?: { agent?: string; stage: string; at?: string }; next?: string;
 }
 export interface AgentRun {
-  id: string; title: string; status: string; kind?: string; events: AgentEvent[]; patch?: string; base?: string; url?: string;
+  id: string; title: string; status: string; kind?: string; parentRunId?: string; events: AgentEvent[]; patch?: string; base?: string; url?: string;
 }
 export const eventOwner = (e?: AgentEvent) => agents.find(a => a.id === e?.agent || (!e?.agent && a.stages.includes(e?.stage || '')));
 export const inFlight = (status: string) => ['running', 'publishing', 'awaiting merge'].includes(status);
