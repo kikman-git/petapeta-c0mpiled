@@ -52,7 +52,7 @@ try {
           assert.equal(lines, 1, 'The bookshelf wordmark must fit on one line.');
         }
       } catch (error) {
-        console.error('FACTORY_UI_REGRESSION ' + issue, { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: n });
+        console.error('FACTORY_UI_REGRESSION ' + issue, { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: issue === 'shelf-wordmark' ? 'one line' : n });
         if (dir && process.env.FACTORY_SCREEN_PHASE === 'before') {
           await page.screenshot({path:join(dir, 'before.png')});
           writeFileSync(join(dir, 'checkpoint.txt'), checkpoint);

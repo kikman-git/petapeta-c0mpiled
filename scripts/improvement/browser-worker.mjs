@@ -87,7 +87,7 @@ function cycle() {
         return;
       }
     }
-    run.base = git(root, 'rev-parse', replay ? 'HEAD' : 'origin/main');
+    run.base = git(root, 'rev-parse', layoutReplay ? '5e7943f4bd87a98b3deb9bdde9aec3ce3ec5647f' : replay ? 'HEAD' : 'origin/main');
     record(run, 'Signal', (layoutReplay ? 'Testing the reported bookshelf header layout in isolation. ' : replay ? 'Isolated replay of the reported shelf omission. ' : 'Scheduled signed-in user journey. ') + 'Revision ' + run.base.slice(0, 8));
     work = mkdtempSync(join(tmpdir(), 'petapeta-balance-'));
     git(root, 'clone', '-q', '--local', '--no-hardlinks', root, work);
@@ -165,7 +165,7 @@ function cycle() {
       run.patch = id + '.patch';
       writeFileSync(join(store, run.patch), patch);
       if (replay) { record(run, 'Result', 'QA reproduced the UI regression, verified the agent’s patch and received independent approval. Replay ended before publication.', 'verified'); return; }
-      git(coding, '-c', 'user.name=petapeta-factory', '-c', 'user.email=factory@users.noreply.github.com', 'commit', '-qm', 'Restore the signed-in credit balance', '-m', 'Local-Opus-Review: APPROVE');
+      git(coding, '-c', 'user.name=petapeta-factory', '-c', 'user.email=factory@users.noreply.github.com', 'commit', '-qm', marker.includes('shelf-wordmark') ? 'Keep the bookshelf wordmark on one line' : 'Restore the signed-in credit balance', '-m', 'Local-Opus-Review: APPROVE');
       run.commit = git(coding, 'rev-parse', 'HEAD');
       git(root, 'fetch', '-q', coding, 'HEAD:refs/factory/repairs/' + run.commit);
       run.url = url + '/pulls?q=' + encodeURIComponent('is:pr head:factory/ui-balance-' + run.base);
