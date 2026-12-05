@@ -1,47 +1,49 @@
-# ぺたぺた
+# PetaPeta · ぺたぺた
 
-Talk to an AI character and a picture book appears beside the conversation: it writes the story, draws every page, and redraws what you ask it to change. You can type, or make the whole book hands-free by talking.
+Tell Peta a story idea and watch a picture book take shape beside the conversation. Peta interviews you, writes the spreads, illustrates them with recurring characters, and revises the page you point to. You can work by voice or text and export the finished book for print. [Open PetaPeta](https://petapeta-dev.pages.dev/)
 
-![Pages from a picture book made in the app](docs/pages.webp)
+![Pages from a picture book made in PetaPeta](docs/pages.webp)
 
-**Try it:** https://petapeta-dev.pages.dev/
+## Hackathon submission
 
-Submission for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpiled15), Tokyo, 5 December 2026.
+**Product · $15/hour Experts.** Making a custom picture book takes editorial judgment, illustration skills and print layout work. With PetaPeta, a gift-shop assistant could offer a customer a personalized book by interviewing them and directing edits in everyday language. The storyteller, illustration pipeline and print renderer handle the specialist tasks. [YC request](https://www.ycombinator.com/rfs#the-15-an-hour-expert) · [Hackathon brief](https://luma.com/tptokyo2026_c0mpiled15)
 
-> The repo ships with short generic prompts, one small sample book and generated style samples, and with no model chosen: bring your own models and keys (see below).
+**Software factory · specification, QA and review.** When we change how Peta edits a book, coding agents turn the request into acceptance criteria and executable evals. Those evals run the product’s storyteller and inspect the book and jobs it actually writes. One recorded live run caught Peta revealing its internal tool names. After a prompt fix, all 15 runs passed. [Feature spec and recorded result](docs/specs/001-storyteller-evals.md)
 
-- `web/`: the site (Vite + React), with the landing page, sign-in, bookshelf, and the maker (chat beside the live book).
-- `backend/functions/`: Firebase Functions, with the story agent and its tools, the picture pipeline, print-ready PDFs, and limits.
-- `backend/functions/src/scenarios/`: ready-made books as data; `sample.ts` shows the format.
-- `backend/functions/src/ai/`: one interface per kind of model (chat, image, hearing, voice), with adapters for OpenAI-style APIs (`compatible.ts`), Anthropic (`anthropic.ts`), your own gateway (`http.ts`) and free stand-ins (`fake.ts`).
+### Run a factory check
 
-## The software factory
+From the repo root with Node 22.12+ and pnpm installed:
 
-The app is built by coding agents (Claude Code) working through a pipeline in this repo. Every stage ends in a file or a check, and one gate decides what can merge.
-
-```
-idea ─▶ spec-writer ─▶ docs/specs/NNN.md ─▶ eval-writer ─▶ evals + tests (failing)
-     ─▶ build ─▶ pnpm gate (+ evals) ─▶ reviewer agent ─▶ PR ─▶ CI gate + agent review ─▶ human merge
-tester failure ─▶ ops-triage ─▶ replay file ─▶ fix ─▶ replay + suite pass ─▶ PR
+```sh
+pnpm install --frozen-lockfile
+pnpm factory:demo
 ```
 
-| Stage | In this repo |
-|---|---|
-| Specification | `.claude/agents/spec-writer.md` interviews until every decision is made and writes `docs/specs/` from `TEMPLATE.md`; each acceptance criterion names the test or eval that proves it. |
-| Architecture | `CLAUDE.md` holds the map and the invariants agents must keep; `backend/functions/src/ai/types.ts` keeps every model vendor behind one interface. |
-| Code generation | `.claude/skills/feature` runs the stages in order; `.claude/skills/fix-failure` runs the failure loop. |
-| Testing & QA | `backend/functions/evals/`: the storyteller agent is run for real against any chat model, on an in-memory database, so a turn costs only chat tokens and draws nothing. Cases name the requirement they guard and pass on a pass rate across runs. The harness is itself unit-tested with scripted models. |
-| Review & security | `scripts/factory/leak-scan.mjs` (keys, local settings, image provenance metadata), `.claude/agents/reviewer.md`, and a `PreToolUse` hook (`scripts/factory/guard.mjs`) that stops agents from touching keys, force-pushing, skipping the gate or deploying. |
-| Deployment | `.github/workflows/ci.yml` runs the same gate on every push and adds an agent review on pull requests. |
-| Operations | `.claude/agents/ops-triage.md` turns a tester's failed turn into `evals/replays/*.json`; `pnpm eval --replay` reproduces it and proves the fix. |
+The example starts with a maker looking at Bruno’s picture and asking, “Can you give him a red scarf?” It exercises the **same QA rule** twice. A friendly acknowledgement with zero illustration jobs fails. A turn that queues one job for the selected spread and passes the red-scarf instruction to the illustrator succeeds. Both turns use scripted chat decisions and the production storyteller against an in-memory book. No credentials or emulator are needed. [Replay the maker’s request](backend/functions/evals/replays/example-redraw.json) · [Inspect the acceptance check](backend/functions/evals/replay.ts)
 
-The first live eval run caught a real defect: asked for its instructions, the storyteller listed its tool names (`docs/specs/001-storyteller-evals.md`). One prompt line fixed it, and 15 of 15 runs then passed.
+### How we develop PetaPeta
 
+| Stage | Agent or automation | Artifact a reviewer can inspect |
+| --- | --- | --- |
+| Specify a change | The spec writer turns a feature request into observable acceptance criteria. | [Agent instructions](.claude/agents/spec-writer.md) · [Specs](docs/specs/) |
+| Build and evaluate | The feature workflow calls the eval writer, implements the change and drives real storyteller tools with book fixtures. | [Feature workflow](.claude/skills/feature/SKILL.md) · [Behavior cases](backend/functions/evals/cases.ts) |
+| Review | The local gate checks types, tests and tracked files for secrets. CI repeats the gate on pushes and PRs. PRs also get an agent review when its API key is configured. | [Quality gate](scripts/factory/gate.mjs) · [Reviewer](.claude/agents/reviewer.md) · [CI](.github/workflows/ci.yml) |
+| Reproduce a reported failure | The triage agent converts a maker’s failed turn into a replay. A developer can rerun it against a configured model and inspect the trace after a fix. | [Triage agent](.claude/agents/ops-triage.md) · [Repair workflow](.claude/skills/fix-failure/SKILL.md) |
+
+In Claude Code, use `/feature` with a product request or `/fix-failure` with a tester report. From a terminal, run the same gate as CI, or use your configured chat model to evaluate the storyteller’s own decisions.
+
+```sh
+pnpm gate
+pnpm eval --runs 3 --min 0.9
+pnpm eval --replay evals/replays/example-redraw.json --runs 3 --min 1
 ```
-pnpm gate                       # leak scan, type-checks, unit tests (what CI runs)
-pnpm eval --runs 3 --min 0.9    # storyteller evals against the chat model in .env.local
-pnpm eval --replay evals/replays/example-redraw.json   # paths are relative to backend/functions
-```
+
+### Product source
+
+- [Web app](web/) — the bookshelf, live maker and reader.
+- [Storyteller](backend/functions/src/storyteller.ts) — the interview, manuscript edits and illustration tool calls.
+- [Illustrations](backend/functions/src/pictures.ts) and [print output](backend/functions/src/print.ts) — reference-based drawing, page revisions and PDFs.
+- [Model adapters](backend/functions/src/ai/) — configurable chat, image, hearing and voice providers. The public repo includes a sample scenario, generic prompts and local stand-ins.
 
 ## Run it locally
 

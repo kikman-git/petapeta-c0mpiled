@@ -1,11 +1,10 @@
-// Runs the storyteller evals against the chat model set in .env.local / .secret.local (or the environment).
-// pnpm eval [--case <id>] [--runs <n>] [--min <0..1>] [--replay <file.json>]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chatModel } from '../src/ai/registry';
-import { cases, noCrash, noToolErrors, replies, type EvalCase } from './cases';
-import { playTurn, type TurnInput } from './harness';
+import { cases, type EvalCase } from './cases';
+import { playTurn } from './harness';
+import { loadReplay } from './replay';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -36,11 +35,7 @@ if (model.id === 'fake-chat') {
 
 function selected(): EvalCase[] {
   const replay = flag('replay');
-  if (replay) {
-    // A saved failing turn from production or a tester becomes a case, so a fix can be proven against it.
-    const input = JSON.parse(readFileSync(replay, 'utf8')) as TurnInput & { id?: string };
-    return [{ ...input, id: input.id ?? `replay:${replay}`, requirement: 'A turn that failed before now completes cleanly.', checks: [noCrash, noToolErrors, replies] }];
-  }
+  if (replay) return [loadReplay(replay)];
   const only = flag('case');
   const chosen = only ? cases.filter(item => item.id === only) : cases;
   if (!chosen.length) throw new Error(`No case "${only}". Cases: ${cases.map(item => item.id).join(', ')}`);

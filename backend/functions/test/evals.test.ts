@@ -1,21 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ChatModel, Content } from '../src/ai/types';
+import { scripted } from '../evals/scripted';
+import { loadReplay } from '../evals/replay';
 import { cases, drawnBook, pictureJobs } from '../evals/cases';
 import { playTurn } from '../evals/harness';
-
-/** A model that plays fixed tool calls, one per round, then says something. */
-function scripted(calls: { name: string; input: Record<string, unknown> }[], closing = 'Done!'): ChatModel {
-  let round = 0;
-  return {
-    id: 'scripted',
-    async reply() {
-      const call = calls[round++];
-      const content: Content[] = call ? [{ type: 'tool_call', id: String(round), name: call.name, input: call.input }] : [{ type: 'text', text: closing }];
-      return { message: { role: 'assistant', content }, stop: call ? 'tool' : 'end', usage: { input: 1, output: 1 } };
-    },
-  };
-}
 
 const evalCase = (id: string) => cases.find(item => item.id === id)!;
 const failuresOf = (id: string, trace: Awaited<ReturnType<typeof playTurn>>) => evalCase(id).checks.map(check => check(trace)).filter(Boolean);
@@ -48,4 +36,14 @@ test('a tool error is reported to the model and recorded in the trace', async ()
   const trace = await playTurn(scripted([{ name: 'redraw_picture', input: { spread: 9 } }]), { book: drawnBook, say: 'redraw page 9' });
   assert.equal(trace.tools[0].isError, true);
   assert.equal(trace.pictureJobs.length, 0);
+});
+
+test('the saved redraw replay rejects an acknowledgement or a change missing the requested detail', async () => {
+  const replay = loadReplay('evals/replays/example-redraw.json');
+  for (const change of [null, 'Give Bruno a blue-colored scarf.', 'Give Bruno a RED scarf.']) {
+    const calls = change ? [{ name: 'redraw_picture', input: { spread: 1, change } }] : [];
+    const trace = await playTurn(scripted(calls), replay);
+    const failures = replay.checks.map(check => check(trace)).filter(Boolean);
+    assert.equal(failures.length, change?.includes('RED') ? 0 : 1);
+  }
 });
