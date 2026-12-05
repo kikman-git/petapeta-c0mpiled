@@ -2,9 +2,9 @@
 
 PetaPeta turns a conversation into a print-ready picture book. Tell Peta who the story is for, work through the pages together, and ask for changes in ordinary language. [Try PetaPeta](https://petapeta-dev.pages.dev/)
 
-[![Cover of あなたと飾るクリスマス2026, a family picture book made with PetaPeta](docs/christmas-cover.jpg)](docs/christmas-cover.jpg)
+[![Cover of きみへの言葉を探して, showing a panda astronaut carrying a red flower](docs/panda-love-letter.jpg)](docs/panda-love-letter.jpg)
 
-*あなたと飾るクリスマス2026 · Decorating for Christmas With You. Select the cover to see the illustration at full size.*
+*きみへの言葉を探して · Searching for Words for You. A panda travels to Mercury looking for the words to tell a rabbit he loves her.*
 
 ## What we built for c0mpiled-15
 
