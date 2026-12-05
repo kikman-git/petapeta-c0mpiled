@@ -14,3 +14,5 @@ backend/**/.env*
 backend/**/.secret*
 !backend/**/.secret.example
 backend/functions/evals/reports/
+
+.factory-runs/

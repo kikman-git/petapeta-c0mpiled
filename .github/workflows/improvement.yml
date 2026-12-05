@@ -1,0 +1,120 @@
+name: Production improvement loop
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: production-improvement
+
+jobs:
+  observe:
+    if: vars.FACTORY_ENABLED == 'true' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read, id-token: write }
+    outputs:
+      signal: ${{ steps.scan.outputs.signal }}
+      count: ${{ steps.scan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.FACTORY_WIF_PROVIDER }}
+          service_account: ${{ vars.FACTORY_LOG_READER }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - id: scan
+        run: node scripts/improvement/observe.mjs
+        env:
+          LOG_PROJECT: ${{ vars.FACTORY_LOG_PROJECT }}
+          GH_TOKEN: ${{ github.token }}
+
+  investigate:
+    needs: observe
+    if: needs.observe.outputs.signal != ''
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    timeout-minutes: 25
+    outputs:
+      ready: ${{ steps.agents.outputs.ready }}
+      test: ${{ steps.agents.outputs.test }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+      - id: agents
+        run: node scripts/improvement/agents.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SIGNAL: ${{ needs.observe.outputs.signal }}
+          COUNT: ${{ needs.observe.outputs.count }}
+      - if: steps.agents.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: proposed-fix
+          path: |
+            ${{ runner.temp }}/regression.patch
+            ${{ runner.temp }}/product.patch
+
+  verify:
+    needs: investigate
+    if: needs.investigate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with: { name: proposed-fix, path: '${{ runner.temp }}/proposal' }
+      - name: Require an assertion failure on the old product
+        env:
+          TEST_FILE: ${{ needs.investigate.outputs.test }}
+        run: |
+          git apply "$RUNNER_TEMP/proposal/regression.patch"
+          cd backend/functions
+          if pnpm exec tsx --test --test-reporter=tap "../../$TEST_FILE" > "$RUNNER_TEMP/red.tap" 2>&1; then
+            echo "Test already passed before the fix"; exit 1
+          fi
+          cat "$RUNNER_TEMP/red.tap"
+          grep -q 'ERR_ASSERTION' "$RUNNER_TEMP/red.tap"
+      - name: Check the fix and run the full suite
+        run: |
+          git apply "$RUNNER_TEMP/proposal/product.patch"
+          if node -e "process.exit(require('./package.json').scripts.gate ? 0 : 1)"; then
+            pnpm gate
+          else
+            pnpm check
+            pnpm test
+          fi
+          pnpm build
+
+  propose:
+    needs: [observe, verify]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: proposed-fix, path: '${{ runner.temp }}/proposal' }
+      - env:
+          SIGNAL: ${{ needs.observe.outputs.signal }}
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+          AUTO_MERGE: ${{ vars.FACTORY_AUTO_MERGE }}
+        run: |
+          branch="factory/$SIGNAL-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$branch"
+          git apply --index "$RUNNER_TEMP/proposal/regression.patch" "$RUNNER_TEMP/proposal/product.patch"
+          git -c user.name=petapeta-factory -c user.email=factory@users.noreply.github.com commit -m "Fix observed $SIGNAL regression"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "The regression failed on the original code and the full suite passed with the fix. [Inspect the run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "$RUNNER_TEMP/body.md"
+          pr=$(gh pr create --base "$BASE" --head "$branch" --title "Factory fix for $SIGNAL" --body-file "$RUNNER_TEMP/body.md")
+          if [ "$AUTO_MERGE" = "true" ]; then
+            gh pr merge "$pr" --auto --squash --match-head-commit "$(git rev-parse HEAD)"
+          fi

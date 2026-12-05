@@ -1,0 +1,103 @@
+diff --git a/backend/functions/src/print.ts b/backend/functions/src/print.ts
+index 2afc649..c26752f 100644
+--- a/backend/functions/src/print.ts
++++ b/backend/functions/src/print.ts
+@@ -327,6 +327,16 @@ async function hazed(master: Buffer, [width, height]: [number, number], patches:
+   return { jpeg: await art().composite(hazes).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer(), inks };
+ }
+
++/** The ink for lettering set straight on the picture over each patch, sampled from the picture there; the picture itself is left as drawn. */
++async function inksOver(master: Buffer, [width, height]: [number, number], patches: Patch[]): Promise<string[]> {
++  const { data, info } = await sharp(master).resize(width, height, { fit: 'cover', position: 'centre', kernel: 'lanczos3' }).flatten({ background: PAPER }).raw().toBuffer({ resolveWithObject: true });
++  return Promise.all(patches.map(async patch => {
++    const region = { left: patch.left, top: patch.top, width: patch.width, height: patch.height };
++    const pixels = await sharp(data, { raw: info }).extract(region).resize(HAZE.cols * HAZE.sample, HAZE.rows * HAZE.sample, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
++    return `#${blendOf(pixels).ink.map(value => value.toString(16).padStart(2, '0')).join('')}`;
++  }));
++}
++
+ /** A patch from inch edges, kept inside a picture of the given pixel size. */
+ function patchOf(x0: number, y0: number, x1: number, y1: number, [width, height]: [number, number], fades: Patch['fades']): Patch {
+   const left = Math.max(0, px(x0)), top = Math.max(0, px(y0));
+@@ -431,19 +441,20 @@ async function drawFrontCover(page: PDFPage, doc: PDFDocument, book: Book, blobs
+   const authorWidth = authorText ? widthOf(authorText, authorStyle) + u * 4.4 : 0;
+   const authorBox: Box = { x: (W - authorWidth) / 2, y: H - u * 3.2 - (authorStyle.size * authorStyle.lineHeight + u), width: authorWidth, height: authorStyle.size * authorStyle.lineHeight + u };
+
+-  // The front art carries the hazes behind the title and the author; boxes shift by the bleed above and the art's own left edge.
++  // The front art is printed as drawn; the title and the author each take ink from the picture around them. Boxes shift by the bleed above and the art's own left edge.
+   const offset = trimLeft - art.x;
+   const shift = (box: Box): Box => ({ ...box, x: box.x + offset, y: box.y + bleed });
+   const frontSize = pixels(art.width, art.height);
+   const titleAt = shift(titleBox), authorAt = shift(authorBox);
+-  // The title's haze runs off the top of the cover; the author's is a small patch around the name, as in app.css.
+-  const front = await hazed(await picture(blobs, coverRef, 'The front cover'), frontSize, [
+-    patchOf(titleAt.x - u * 2.5, 0, titleAt.x + titleAt.width + u * 2.5, titleAt.y + titleAt.height + u * 3.4, frontSize, { left: px(u * 5), right: px(u * 5), bottom: px(u * 5) }),
+-    ...(authorText ? [patchOf(authorAt.x - u * 0.4, authorAt.y - u * 2.2, authorAt.x + authorAt.width + u * 0.4, authorAt.y + authorAt.height + u * 2.2, frontSize, { left: px(u * 2.2), right: px(u * 2.2), top: px(u * 2.2), bottom: px(u * 2.2) })] : []),
++  // The title's sampled area runs off the top of the cover; the author's is a small patch around the name, as in app.css.
++  const master = await picture(blobs, coverRef, 'The front cover');
++  const inks = await inksOver(master, frontSize, [
++    patchOf(titleAt.x - u * 2.5, 0, titleAt.x + titleAt.width + u * 2.5, titleAt.y + titleAt.height + u * 3.4, frontSize, {}),
++    ...(authorText ? [patchOf(authorAt.x - u * 0.4, authorAt.y - u * 2.2, authorAt.x + authorAt.width + u * 0.4, authorAt.y + authorAt.height + u * 2.2, frontSize, {})] : []),
+   ]);
+-  await placeImage(page, doc, front.jpeg, art);
+-  drawLines(page, titleLines, trimLeft + (W - titleRoom) / 2, bleed + H - titleBox.y - u * 1.6, titleRoom, titleStyle, front.inks[0], true);
+-  if (authorText) drawLines(page, [authorText], trimLeft + authorBox.x + u * 2.2, bleed + H - authorBox.y - u * 0.5, authorBox.width - u * 4.4, authorStyle, front.inks[1]);
++  await placeImage(page, doc, await render(master, frontSize), art);
++  drawLines(page, titleLines, trimLeft + (W - titleRoom) / 2, bleed + H - titleBox.y - u * 1.6, titleRoom, titleStyle, inks[0], true);
++  if (authorText) drawLines(page, [authorText], trimLeft + authorBox.x + u * 2.2, bleed + H - authorBox.y - u * 0.5, authorBox.width - u * 4.4, authorStyle, inks[1]);
+ }
+
+ async function drawBackCover(page: PDFPage, doc: PDFDocument, book: Book, blobs: BlobStore, { width: W, height: H }: Size, fonts: Fonts, u: number, art: Box, bleed: number, bottom: number) {
+diff --git a/web/src/BookView.tsx b/web/src/BookView.tsx
+index e8300a6..ca6016b 100644
+--- a/web/src/BookView.tsx
++++ b/web/src/BookView.tsx
+@@ -127,8 +127,9 @@ function hazeUrl(cells: number[][]): string {
+   return `url(${canvas.toDataURL()})`;
+ }
+
+-/** Takes an element's ink and the haze behind it (its ::before) from the picture that fills its offset parent. */
+-function tint(element: HTMLElement, url: string | undefined, current: () => boolean) {
++/** Takes an element's ink from the picture that fills its offset parent, under the area its ::before marks, and the haze painted there unless `hazy` is off. */
++function tint(element: HTMLElement, url: string | undefined, current: () => boolean, hazy = true) {
++  if (!hazy) element.style.removeProperty('--haze');
+   const frame = element.offsetParent as HTMLElement | null;
+   if (!url || !frame) { element.style.removeProperty('--ink-over'); element.style.removeProperty('--haze'); return; }
+   // offset* ignores the reader's page-turn transforms, which getBoundingClientRect would not.
+@@ -143,7 +144,7 @@ function tint(element: HTMLElement, url: string | undefined, current: () => bool
+     if (!pixels) return;
+     const { ink, cells } = blendOf(pixels);
+     element.style.setProperty('--ink-over', `rgb(${ink.join(' ')})`);
+-    element.style.setProperty('--haze', hazeUrl(cells));
++    if (hazy) element.style.setProperty('--haze', hazeUrl(cells));
+   }).catch(() => undefined);
+ }
+
+@@ -238,7 +239,8 @@ function CoverLine({ value, max, label, empty, t, save, render, multiline, art }
+   useReblend(() => {
+     const element = line.current;
+     const url = latest.current;
+-    if (element) tint(element, url, () => latest.current === url && line.current === element);
++    // The cover's picture stays as drawn: its lines take their ink from it and paint no haze over it.
++    if (element) tint(element, url, () => latest.current === url && line.current === element, false);
+   });
+   useEffect(() => { if (saving !== null && value === saving) setSaving(null); }, [value, saving]);
+   const shown = saving ?? value;
+diff --git a/web/src/app.css b/web/src/app.css
+index a63d73d..b70cec5 100644
+--- a/web/src/app.css
++++ b/web/src/app.css
+@@ -264,9 +264,10 @@ button.primary:hover:enabled { background: #8f4129; border-color: #8f4129; }
+ .page.cover[data-art] h2, .page.cover[data-art] .cover-author { isolation: isolate; color: var(--ink-over, #3b3a2f); }
+ .page.cover[data-art] h2 { max-width: 92%; padding: calc(var(--u) * 1.6) calc(var(--u) * 3.4); }
+ .page.cover[data-art] h2[data-size='m'], .page.cover[data-art] h2[data-size='s'] { font: 600 calc(var(--u) * 2.5)/1.45 var(--book); }
+-.page.cover[data-art] h2::before, .page.cover[data-art] .cover-author::before { --fade: #000 calc(100% - var(--edge)), #000c calc(100% - var(--edge) * .75), #0006 calc(100% - var(--edge) * .4), #0002 calc(100% - var(--edge) * .15), #0000; content: ''; position: absolute; z-index: -1; pointer-events: none; opacity: .88; background: var(--haze, none) 0 0 / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(var(--fade-y), var(--fade)); mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(var(--fade-y), var(--fade)); -webkit-mask-composite: source-in; mask-composite: intersect; }
+-.page.cover[data-art] h2::before { --edge: calc(var(--u) * 5); --fade-y: to bottom; inset: calc(var(--u) * -3.2) calc(var(--u) * -2.5) calc(var(--u) * -3.4); }
+-.page.cover[data-art] .cover-author::before { --edge: calc(var(--u) * 2.2); inset: calc(var(--u) * -2.2) calc(var(--u) * -.4); -webkit-mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(to bottom, var(--fade)), linear-gradient(to top, var(--fade)); mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(to bottom, var(--fade)), linear-gradient(to top, var(--fade)); }
++/* These paint nothing: they only mark the area of the picture each cover line samples its ink from (tint in BookView.tsx, matching print.ts). */
++.page.cover[data-art] h2::before, .page.cover[data-art] .cover-author::before { content: ''; position: absolute; z-index: -1; pointer-events: none; background: none; }
++.page.cover[data-art] h2::before { inset: calc(var(--u) * -3.2) calc(var(--u) * -2.5) calc(var(--u) * -3.4); }
++.page.cover[data-art] .cover-author::before { inset: calc(var(--u) * -2.2) calc(var(--u) * -.4); }
+ .page.cover [role='button'] { cursor: text; transition: box-shadow .15s; }
+ .page.cover [role='button']:hover { box-shadow: 0 0 0 2px #d2b9a4; }
+ .page.cover [data-failed] { color: #9c3524; }

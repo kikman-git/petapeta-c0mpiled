@@ -10,6 +10,15 @@ Tell Peta a story idea and watch a picture book take shape beside the conversati
 
 **Software factory · specification, QA and review.** When we change how Peta edits a book, coding agents turn the request into acceptance criteria and executable evals. Those evals run the product’s storyteller and inspect the book and jobs it actually writes. One recorded live run caught Peta revealing its internal tool names. After a prompt fix, all 15 runs passed. [Feature spec and recorded result](docs/specs/001-storyteller-evals.md)
 
+### Live factory control room
+
+Run `pnpm install --frozen-lockfile` and `pnpm factory:dashboard`, then open [the local control room](http://127.0.0.1:5190/factory/). The service streams real agent transitions, QA results and patch links using server-sent events. Run history survives a restart in the git-ignored `.factory-runs/` directory.
+
+- **Local monitoring.** While the service is running, it checks for a new committed revision every 30 seconds and runs the cover regression on each new revision. A confirmed failure starts triage, implementation and verification automatically. Uncommitted product edits pause the check.
+- **Demonstrate a repair now.** With a signed-in Claude Code CLI on your PATH, click **Start agent repair**. The service checks out the original faulty revision, reproduces the failure, asks agents to investigate and implement a new fix, and runs the regression, full gate and build. An independent agent reviews the diff. A completed run exposes its actual patch. This local exercise uses your Claude account and keeps the changes in isolation.
+- **Production monitoring.** A separate hourly GitHub workflow reads aggregate production signals, prepares verified fixes and can request auto-merge under branch rules. The control room polls GitHub every minute for its real job statuses. Set `FACTORY_GITHUB_REPO=owner/repo` and a read-only `GH_TOKEN` in the server environment to view a private production workflow. [Workflow setup](scripts/improvement/README.md)
+- **Case history.** The cover comparison and storyteller transcripts are recorded evidence. They remain available when the local runner is offline.
+
 ### Run a factory check
 
 From the repo root with Node 22.12+ and pnpm installed:

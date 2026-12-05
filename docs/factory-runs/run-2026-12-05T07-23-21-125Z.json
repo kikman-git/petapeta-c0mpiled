@@ -1,0 +1,43 @@
+{
+  "id": "2026-12-05T07-23-21-125Z",
+  "status": "verified",
+  "events": [
+    {
+      "stage": "Signal",
+      "message": "Internal tester reported a haze behind the title and credit. Reproducing the pre-fix revision f7e850c.",
+      "at": "2026-12-05T07:23:21.125Z"
+    },
+    {
+      "stage": "Reproduce",
+      "message": "Regression failed on the old renderer: the exported front-cover illustration changed behind the lettering.",
+      "at": "2026-12-05T07:23:33.626Z"
+    },
+    {
+      "stage": "Triage",
+      "message": "A read-only agent is tracing the web and PDF rendering paths.",
+      "at": "2026-12-05T07:23:33.626Z"
+    },
+    {
+      "stage": "Implement",
+      "message": "**Cause:** the haze is deliberate, not a rendering artefact. `drawFrontCover` (`backend/functions/src/print.ts:440`) builds the cover through `hazed()`, which composites feathered patches of blurred background colour into the JPEG behind the title and credit. On screen, `tint()` (`web/src/BookView.tsx:146`) sets `--haze`, painted by the cover `::before` rules (`web/src/app.css:267-269`).\n\n**Minimal fix:**\n- **Print:** replace the `hazed(...)` call with `render(master, frontSize)` and draw the lettering in fixed ink. The cover bytes then match the plain spread render, which is what the test asserts.\n- **Web:** stop setting `--haze` for cover lines, or remove those `::before` rules.\n\nNothing was changed or run.\nA coding agent is preparing the repair in an isolated checkout.",
+      "at": "2026-12-05T07:23:52.112Z"
+    },
+    {
+      "stage": "Verify",
+      "message": "Testing backend/functions/src/print.ts, web/src/BookView.tsx, web/src/app.css",
+      "at": "2026-12-05T07:24:59.024Z"
+    },
+    {
+      "stage": "Review",
+      "message": "Regression passed on the patch. Full quality gate and production build passed. Independent agent reviewing the web and PDF changes.",
+      "at": "2026-12-05T07:25:16.060Z"
+    },
+    {
+      "stage": "Result",
+      "message": "The change does what the report asks, and I found nothing blocking. This is from reading the code only: I had no shell in this session, so the test suite, including the new `print.test.ts` case, was not run.\n\n- **No painted backdrop, PDFs:** `drawFrontCover` now places `render(master, frontSize)` with no composite. Both callers go through it: the reader PDF (`print.ts:182`) and the print wraparound cover (`print.ts:417`). The art is the plain crop in both.\n- **No painted backdrop, web:** the cover `::before` rules in `app.css:268-270` have `background: none` and no mask or opacity. `CoverLine` calls `tint(…, false)`, which never sets `--haze` and clears any stale one. The `::before` insets are kept, so the sampled area is unchanged and matches the print patches.\n- **Ink on light and dark art:** both sides still take ink from the shared `blendOf`. Solidly light art gets dark ink and solidly dark art gets pale ink, at roughly 5:1 or better by my arithmetic.\n- **Interior and other hazes intact:** `hazed()` is untouched and still used by wide spreads (`print.ts:381`) and the back cover (`print.ts:480`). The `.spread[data-kind='wide'] .words::before` CSS is unchanged, and `useBlend` calls `tint` with the default `hazy = true`.\n\nNon-blocking notes:\n\n1. **Mid-tone and busy art:** `blendOf` picks ink assuming a haze will pull the ground to a safe luminance (`tone.ts:59-68`). With no haze, flat mid-tone art (luminance about 0.2–0.25) gives only about 3.3:1 with either ink. That is fine for the bold title but marginal for the small author line. Glyphs crossing dark details on a light sky have no protection either. This is inherent to dropping the backdrop.\n2. **Double resize:** `inksOver` and `render` each resize the master to print size. A small thumbnail would do for sampling.\n3. **Leftovers:** the `fades` argument passed as `{}` is dead for these patches, and the `tone.ts` comments still describe the ink as sitting on a haze.\n\nAPPROVE",
+      "at": "2026-12-05T07:26:11.865Z"
+    }
+  ],
+  "title": "Repair the reported cover haze",
+  "patch": "2026-12-05T07-23-21-125Z.patch"
+}
