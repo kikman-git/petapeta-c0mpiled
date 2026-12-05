@@ -1,6 +1,8 @@
 # PetaPeta · ぺたぺた
 
-PetaPeta turns a conversation into a print-ready picture book. Tell Peta who the story is for, work through the pages together, and ask for changes in ordinary language. [Try PetaPeta](https://petapeta-dev.pages.dev/)
+PetaPeta turns a conversation into a print-ready picture book. Tell Peta who the story is for, work through the pages together, and ask for changes in ordinary language.
+
+[Watch the hackathon demo on YouTube](https://youtu.be/9dHBlJB2uNs) · [Try PetaPeta](https://petapeta-dev.pages.dev/)
 
 [![Cover of きみへの言葉を探して, showing a panda astronaut carrying a red flower](docs/panda-love-letter.jpg)](docs/panda-love-letter.jpg)
 
