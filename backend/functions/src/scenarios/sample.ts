@@ -1,7 +1,5 @@
 import type { Scenario } from './types';
 
-// A small example of a ready-made book; real ones live in the production repo.
-
 export const sample: Scenario = {
   id: 'sample',
   audience: 'all',

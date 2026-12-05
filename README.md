@@ -6,14 +6,28 @@ Talk to an AI character and a picture book appears beside the conversation: it w
 
 **Try it:** https://petapeta-dev.pages.dev/
 
-Built for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpiled15), Tokyo, 5 December 2026.
+Submission for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpiled15), Tokyo, 5 December 2026.
 
-> This is the open skeleton of the app. The production prompts, the ready-made books, the art-style prompts and samples, and the model choices are kept private. The prompts here are short placeholders, there is one small sample book, and the style samples are generated placeholders.
+> The repo ships with short generic prompts, one small sample book and generated style samples, and with no model chosen: bring your own models and keys (see below).
 
 - `web/`: the site (Vite + React), with the landing page, sign-in, bookshelf, and the maker (chat beside the live book).
 - `backend/functions/`: Firebase Functions, with the story agent and its tools, the picture pipeline, print-ready PDFs, and limits.
 - `backend/functions/src/scenarios/`: ready-made books as data; `sample.ts` shows the format.
 - `backend/functions/src/ai/`: one interface per kind of model (chat, image, hearing, voice), with adapters for OpenAI-style APIs (`compatible.ts`), Anthropic (`anthropic.ts`), your own gateway (`http.ts`) and free stand-ins (`fake.ts`).
+
+## How it's built: an agent software factory
+
+Coding agents (Claude Code) run each stage of the development lifecycle, with a person approving what ships:
+
+| Stage | What the agents do |
+|---|---|
+| Specification | An agent interviews the maker of the feature until every decision is settled, and writes the decisions to a persistent memory that later sessions build from. |
+| Architecture | One neutral interface per kind of model (`src/ai/types.ts`), so models can be swapped and free stand-ins used in tests. |
+| Code generation | Several agent sessions work in parallel; each commits only its own changes. The product is itself an agent: a storyteller that writes and draws the book through tools. |
+| Testing & QA | Unit tests, browser checks and stand-in models, so whole flows run without paying for pictures. |
+| Review & security | Scans for keys, prompts and image metadata before anything is published; a fresh clone must install, type-check and pass. |
+| Deployment | Deploys from a clean export of a commit, so unfinished work from another session never ships. |
+| Operations | When the storyteller refuses or fails a tester, an agent finds the cause in the logs and saved conversation, fixes it, replays the conversation and ships the fix. |
 
 ## Run it locally
 
