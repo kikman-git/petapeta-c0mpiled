@@ -704,7 +704,7 @@ function scenarioScript(scenario: Scenario, lang: Lang): string {
     `Introduction: ${scenario.intro[lang]}`,
     'Questions, in order:',
     ...scenario.questions.filter(question => !question.hidden).map((question, index) => `${index + 1}. [${question.id}] ${question.ask[lang]} (${question.example[lang]})`),
-    'Save each answer with save_answers. If it returns "write_now", write those spreads with write_spread.',
+    'Save each answer with save_answers. If a result lists "write_now", call write_spread for each of those spreads at once, writing the words and picture sentence yourself from the pattern given; never show the pattern to the maker. Then ask the next question.',
     scenario.guide,
   ].join('\n');
 }

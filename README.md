@@ -2,6 +2,10 @@
 
 Talk to an AI character and a picture book appears beside the conversation: it writes the story, draws every page, and redraws what you ask it to change. You can type, or make the whole book hands-free by talking.
 
+![Pages from a picture book made in the app](docs/pages.webp)
+
+**Try it:** https://petapeta-dev.pages.dev/
+
 Built for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpiled15), Tokyo, 5 December 2026.
 
 > This is the open skeleton of the app. The production prompts, the ready-made books, the art-style prompts and samples, and the model choices are kept private. The prompts here are short placeholders, there is one small sample book, and the style samples are generated placeholders.
