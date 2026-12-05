@@ -22,8 +22,10 @@ function command(cmd, args, cwd, input, allowFailure = false) {
       if (/^(GH_TOKEN|GITHUB_TOKEN|CLOUDFLARE_|FACTORY_TESTER_UID|GOOGLE_APPLICATION_CREDENTIALS)/.test(key) || (cmd !== 'claude' && /^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN)$/.test(key))) delete env[key];
     }
   }
+  const trace = { at: new Date(started).toISOString(), command: cmd, action: cmd === 'claude' ? 'Opus session' : args[0] };
+  if (activeTrace) appendFileSync(join(activeTrace, 'trace.jsonl'), JSON.stringify({ ...trace, phase: 'started' }) + '\n');
   const result = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', input, timeout: 600000, maxBuffer: 12e6 });
-  if (activeTrace) appendFileSync(join(activeTrace, 'trace.jsonl'), JSON.stringify({ at: new Date(started).toISOString(), command: cmd, action: cmd === 'claude' ? 'Opus session' : args[0], durationMs: Date.now() - started, exit: result.status, signal: result.signal }) + '\n');
+  if (activeTrace) appendFileSync(join(activeTrace, 'trace.jsonl'), JSON.stringify({ ...trace, phase: 'finished', durationMs: Date.now() - started, exit: result.status, signal: result.signal }) + '\n');
   if (result.error) throw result.error;
   const output = result.stdout + '\n' + result.stderr;
   if (result.status !== 0 && !allowFailure) throw Error(cmd + ' failed. ' + output.trim().slice(-700));
@@ -54,6 +56,7 @@ function promote(run) {
   const upstream = git(root, 'rev-parse', 'origin/main');
   if (!command('git', ['merge-base', '--is-ancestor', run.commit, upstream], root, undefined, true).ok) {
     if (upstream !== run.base) record(run, 'Review', 'Public main advanced before this patch merged. Inspect its PR and rebase or close it.', 'decision');
+    else if (Date.now() - Date.parse(run.events.at(-1).at) > 60 * 60000) record(run, 'Publish', 'The tested branch has been waiting over an hour for a public merge. Inspect GitHub QA and branch requirements.', 'awaiting merge');
     return;
   }
   if (!original) throw Error('Set FACTORY_ORIGINAL_REPO to the original release checkout.');

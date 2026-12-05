@@ -57,6 +57,10 @@ export async function remoteHistory(store, repo, token) {
 }
 
 export function decorate(run) {
-  for (const event of run.events) event.agent ??= agents.find(a => a.stages.includes(event.stage))?.id;
+  for (const [i, event] of run.events.entries()) {
+    const previous = run.events[i - 1];
+    event.agent ??= agents.find(a => a.stages.includes(event.stage))?.id ?? previous?.agent;
+    if (previous && !event.trigger) event.trigger = { agent: previous.agent, stage: previous.stage, at: previous.at };
+  }
   return run;
 }
