@@ -1,0 +1,10 @@
+{
+  "command": "pnpm --filter ehon-functions exec tsx evals/original-family.mts",
+  "exit": 0,
+  "durationMs": 7404,
+  "evidence": [
+    "pass  ask-before-drawing-family  [] ",
+    "pass  correct-family-from-cover  [revise_hero] ",
+    "pass  approved-family-interiors  [redraw_characters] "
+  ]
+}

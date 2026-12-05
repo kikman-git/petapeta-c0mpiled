@@ -1,0 +1,37 @@
+{
+  "id": "2026-12-05T09-33-27-187Z",
+  "kind": "family-qa",
+  "title": "Family continuity · storyteller evaluation",
+  "base": "2553b3deea83c5ca9a25f87ec1e79bbb67ac97da",
+  "status": "passed",
+  "events": [
+    {
+      "at": "2026-12-05T09:33:27.194Z",
+      "stage": "Signal",
+      "message": "Checking the family interview and correction across the book using fictional characters.",
+      "agent": "scout"
+    },
+    {
+      "at": "2026-12-05T09:33:27.195Z",
+      "stage": "Verify",
+      "message": "Testing the configured storyteller’s choices and checking the resulting illustration jobs.",
+      "agent": "quinn",
+      "trigger": {
+        "agent": "scout",
+        "stage": "Signal",
+        "at": "2026-12-05T09:33:27.194Z"
+      }
+    },
+    {
+      "at": "2026-12-05T09:33:34.600Z",
+      "stage": "Result",
+      "message": "pass  ask-before-drawing-family  [] \npass  correct-family-from-cover  [revise_hero] \npass  approved-family-interiors  [redraw_characters] ",
+      "agent": "quinn",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Verify",
+        "at": "2026-12-05T09:33:27.195Z"
+      }
+    }
+  ]
+}

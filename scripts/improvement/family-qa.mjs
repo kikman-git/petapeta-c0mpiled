@@ -27,7 +27,7 @@ function record(stage, message) {
 }
 const checks = originalModel ? [['--filter', 'ehon-functions', 'exec', 'tsx', 'evals/original-family.mts']] : live
   ? [['--filter', 'ehon-functions', 'eval', '--suite', 'family', '--min', '1']]
-  : [['--filter', 'ehon-functions', 'exec', 'tsx', '--test', '--test-name-pattern=family (intake|QA)', 'test/evals.test.ts']];
+  : [['--filter', 'ehon-functions', 'exec', 'tsx', '--test', '--test-reporter=tap', '--test-name-pattern=family (intake|QA)', 'test/evals.test.ts']];
 record('Signal', process.argv.includes('--tester') ? 'The tester monitor found a new family-continuity report. Reproducing with a fictional family.' : 'Checking the family interview and correction across the book using fictional characters.');
 record('Verify', live ? 'Testing the configured storyteller’s choices and checking the resulting illustration jobs.' : 'Exercising the real illustration tools with scripted choices, including an incorrect cover-only edit.');
 const dir = workspace(store, run, 'quinn');
@@ -35,8 +35,8 @@ for (const args of checks) {
   const started = Date.now();
   const result = spawnSync('pnpm', args, { cwd: root, encoding: 'utf8', timeout: 240000 });
   const lines = (result.stdout ?? '').split('\n');
-  const evidence = lines.filter(line => /^(pass |FAIL |✔ family|✖ family|\d+% passed|ℹ (tests|pass|fail))/.test(line)).map(line => line.split(' Report:')[0]);
-  const passed = result.status === 0 && (live ? evidence.filter(line => /^pass /.test(line)).length === 3 : evidence.includes('ℹ pass 2'));
+  const evidence = lines.filter(line => /^(pass |FAIL |(?:not )?ok \d+ - family|\d+% passed|# (tests|pass|fail) )/.test(line)).map(line => line.split(' Report:')[0]);
+  const passed = result.status === 0 && (live ? evidence.filter(line => /^pass /.test(line)).length === 3 : evidence.filter(line=>/^ok \d+ - family/.test(line) && !line.includes('# SKIP')).length === 2);
   writeFileSync(join(dir, 'qa.json'), JSON.stringify({ command: 'pnpm ' + args.join(' '), exit: result.status, durationMs: Date.now() - started, evidence }, null, 2));
   run.status = passed ? 'passed' : 'failed';
   record('Result', evidence.join('\n') || 'No evaluation results were produced. Check the runner and its local model configuration.');
