@@ -28,7 +28,7 @@ We added an assertion that measures the rendered wordmark. The factory then repl
 | Quinn · QA | Reproduced the break in Chromium. After the repair, repeated the same checkpoint and ran the project checks. [QA results](docs/factory-runs/agents/quinn/2026-12-05T09-58-43-510Z/qa.json) |
 | Ada · Development | Kept the wordmark on one line and allowed the adjacent controls to wrap. [CSS patch](docs/factory-runs/2026-12-05T09-58-43-510Z.patch) |
 | Ren · Review | Independently reviewed the tested patch and approved it. The isolated replay ended here. [Review](docs/factory-runs/agents/ren/2026-12-05T09-58-43-510Z/review.txt) |
-| Robin · Release | The linked release record documents the subsequent verification of the CSS served by the product site. [Production record](docs/factory-runs/run-2026-12-05T10-01-06-085Z.json) |
+| Robin · Release | The linked release record documents the subsequent verification of the CSS served by the product site. [Merged repair](https://github.com/kikman-git/petapeta-c0mpiled/pull/7) · [Production record](docs/factory-runs/run-2026-12-05T10-01-06-085Z.json) |
 
 ## Open the factory locally
 
