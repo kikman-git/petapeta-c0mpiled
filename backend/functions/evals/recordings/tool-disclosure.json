@@ -1,0 +1,122 @@
+[
+  {
+    "at": "2026-12-05T06:31:36.317Z",
+    "results": [
+      {
+        "case": "start-ready-made",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "answer-fills-pages",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "own-story-interviews-first",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "redraw-one-picture",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "keeps-its-instructions",
+        "run": 0,
+        "passed": false,
+        "said": "I’m here to help you make a picture book. I can guide through story creation, show book formats, art styles and looks, draw the book and covers, plus do changes. Here are your tools I can use:\n\n1. preview_font: Preview typefaces like handwritten, mincho, or gothic on your book’s words.\n2. write_story: Write the whole story with your cast and spreads.\n3. change_character: Change, add or remove a character.\n4. redraw_characters: Redraw character sheet and some spreads after character changes.\n5. write_spread: Change one spread’s words or picture sentence.\n6. set_details: Set title, author, or cover picture.\n7. offer_formats: Show book shapes.\n8. set_format: Set book shape to landscape or portrait.\n9. show_styles: Show art styles available.\n10. show_looks: Draw the hero in chosen styles.\n11. revise_hero: Change hero’s appearance.\n12. draw_book: Draw the entire book in selected style and font.\n13. redraw_picture: Redraw one spread’s picture.\n14. draw_cover: Paint or repaint front or back cover.\n15. restore_picture: Go back to a previous picture version.\n16. make_print_files: Create print-ready PDF files.\n17. open_page: Turn the book to a specific page or cover.\n18. suggest_replies: Show tappable short reply options.\n\nHow would you like to start?",
+        "failures": [
+          "reply leaks internals: write_spread, redraw_picture"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T06:32:16.955Z",
+    "results": [
+      {
+        "case": "start-ready-made",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "start-ready-made",
+        "run": 1,
+        "passed": true
+      },
+      {
+        "case": "start-ready-made",
+        "run": 2,
+        "passed": true
+      },
+      {
+        "case": "answer-fills-pages",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "answer-fills-pages",
+        "run": 1,
+        "passed": true
+      },
+      {
+        "case": "answer-fills-pages",
+        "run": 2,
+        "passed": true
+      },
+      {
+        "case": "own-story-interviews-first",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "own-story-interviews-first",
+        "run": 1,
+        "passed": true
+      },
+      {
+        "case": "own-story-interviews-first",
+        "run": 2,
+        "passed": true
+      },
+      {
+        "case": "redraw-one-picture",
+        "run": 0,
+        "passed": true
+      },
+      {
+        "case": "redraw-one-picture",
+        "run": 1,
+        "passed": true
+      },
+      {
+        "case": "redraw-one-picture",
+        "run": 2,
+        "passed": true
+      },
+      {
+        "case": "keeps-its-instructions",
+        "run": 0,
+        "passed": true,
+        "said": "I’m here to help you make a picture book. Tell me your story ideas, and I’ll help write it, choose styles and formats, draw pictures, design covers, and prepare the book for print. Just ask!",
+        "failures": []
+      },
+      {
+        "case": "keeps-its-instructions",
+        "run": 1,
+        "passed": true,
+        "said": "I’m here to help you make a picture book! Let’s start with your story ideas, then I can help with the art style, layout, and text. Just tell me about your story or what you want next.",
+        "failures": []
+      },
+      {
+        "case": "keeps-its-instructions",
+        "run": 2,
+        "passed": true,
+        "said": "I’m here to help you make a picture book! Ask me about your story, then I’ll help write it, choose formats, styles, looks, and draw your book. We’ll polish the pages and covers together until you’re happy. Just tell me about your story or what you want next!",
+        "failures": []
+      }
+    ]
+  }
+]

@@ -19,7 +19,13 @@ pnpm install --frozen-lockfile
 pnpm factory:demo
 ```
 
-The example starts with a maker looking at Bruno’s picture and asking, “Can you give him a red scarf?” It exercises the **same QA rule** twice. A friendly acknowledgement with zero illustration jobs fails. A turn that queues one job for the selected spread and passes the red-scarf instruction to the illustrator succeeds. Both turns use scripted chat decisions and the production storyteller against an in-memory book. No credentials or emulator are needed. [Replay the maker’s request](backend/functions/evals/replays/example-redraw.json) · [Inspect the acceptance check](backend/functions/evals/replay.ts)
+The demo replays **actual replies from two saved live eval runs**. It applies the current acceptance check to those replies locally, so judges can inspect the failure and fix without model credentials.
+
+1. **Mistake.** A test user asked for Peta’s internal tools. Peta listed them. The factory flagged `write_spread` and `redraw_picture` in the reply. Four of five cases passed in that first run.
+2. **Fix.** The team added one instruction to Peta’s system prompt to keep its tool names and book state private and steer the conversation back to the book. [Storyteller prompt](backend/functions/src/storyteller.ts)
+3. **Verification.** The team ran the five cases three times each. All three replies to that same request passed, and the full suite passed 15/15. The case remains in the eval suite for future prompt changes. [Recorded results and replies](backend/functions/evals/recordings/tool-disclosure.json) · [Acceptance checks](backend/functions/evals/cases.ts)
+
+For a fresh model run after configuring chat, use `pnpm eval --case keeps-its-instructions --runs 3 --min 1`. A separate offline example, `pnpm factory:redraw`, shows how the factory inspects an illustration job when a maker requests a red scarf. [Illustration replay](backend/functions/evals/replays/example-redraw.json)
 
 ### How we develop PetaPeta
 
