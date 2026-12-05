@@ -44,6 +44,9 @@ button.primary:hover:enabled { background: #8f4129; border-color: #8f4129; }
 .wordmark svg { color: var(--clay); transform: rotate(-7deg); }
 
 .shelf { min-height: 100%; }
+/* On narrow screens the wordmark keeps its own line and the balance + controls drop to a full-width row instead of being squeezed. */
+.shelf > .bar { flex-wrap: wrap; row-gap: 4px; }
+.shelf > .bar .bar-actions { flex: 1 1 auto; }
 .shelf main { max-width: 980px; margin: 0 auto; padding: 0 24px 80px; }
 .shelf-hero { padding: 64px 0 44px; text-align: center; }
 .shelf-hero h1 { font: 400 clamp(32px, 5vw, 46px)/1.2 var(--serif); letter-spacing: -.03em; margin: 0 0 12px; }
