@@ -76,7 +76,7 @@ export function Live() {
     latest.add(key);
     return needsAttention(item.status);
   });
-  const active = live ? sorted.filter(item => inFlight(item.status)) : [];
+  const active = live ? sorted.filter(item => ['running', 'publishing'].includes(item.status)) : [];
   const checks = live && state?.githubChecked && !state.historyWarning ? remotes.filter(item => working(item.status)) : [];
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
