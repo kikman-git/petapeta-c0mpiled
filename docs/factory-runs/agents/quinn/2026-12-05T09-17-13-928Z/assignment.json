@@ -1,0 +1,7 @@
+{
+  "run": "2026-12-05T09-17-13-928Z",
+  "title": "Replay · missing bookshelf balance",
+  "agent": "quinn",
+  "responsibility": "Reproduce the user journey and verify each candidate independently.",
+  "revision": "a52c0003a971e891d6e9f593547b4ded8c302241"
+}

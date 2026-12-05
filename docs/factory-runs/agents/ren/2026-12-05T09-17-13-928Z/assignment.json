@@ -1,0 +1,7 @@
+{
+  "run": "2026-12-05T09-17-13-928Z",
+  "title": "Replay · missing bookshelf balance",
+  "agent": "ren",
+  "responsibility": "Review the tested patch and flag decisions that need an owner.",
+  "revision": "a52c0003a971e891d6e9f593547b4ded8c302241"
+}

@@ -1,0 +1,19 @@
+diff --git a/web/src/Shelf.tsx b/web/src/Shelf.tsx
+index 86d5ead..36c0c35 100644
+--- a/web/src/Shelf.tsx
++++ b/web/src/Shelf.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { signOut } from './cloud/session';
++import { CreditBalance } from './CreditBalance';
+ import { coverRef, createBook, deleteBook, pictureUrl, watchBooks, type Book } from './data';
+ import { strings, type Lang } from './i18n';
+ import { openBook } from './main';
+@@ -43,6 +44,7 @@ export function Shelf({ uid, name, lang, setLang }: { uid: string; name: string;
+     <header className="bar">
+       <span className="wordmark"><Icon name="book" size={26} />ぺたぺた</span>
+       <div className="bar-actions">
++        <CreditBalance key={uid} uid={uid} t={t} />
+         <button className="quiet" onClick={() => setLang(lang === 'ja' ? 'en' : 'ja')} lang={lang === 'ja' ? 'en' : 'ja'}>{lang === 'ja' ? 'English' : '日本語'}</button>
+         <button className="quiet" onClick={() => void signOut()} title={name}>{t.signOut}</button>
+       </div>

@@ -398,12 +398,14 @@ const server = await createServer({
           const agentPath = req.url.match(/^\/api\/factory\/agents\/([a-z]+)\/([\dTZ-]+)(?:\/([a-z.]+))?$/);
           if (req.method === 'GET' && agentPath && roster.some(a => a.id === agentPath[1])) {
             const [, agent, id, file] = agentPath;
-            const files = await agentEvidence(store, id, agent);
+            const localFiles = await agentEvidence(store, id, agent);
+            const dir = localFiles.length ? store : archive;
+            const files = localFiles.length ? localFiles : await agentEvidence(archive, id, agent);
             if (!file) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(files)); }
             else if (evidenceFiles.includes(file) && files.includes(file)) {
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
               res.setHeader('X-Content-Type-Options', 'nosniff');
-              res.end(await readFile(join(store, 'agents', agent, id, file)));
+              res.end(await readFile(join(dir, 'agents', agent, id, file)));
             } else res.writeHead(404).end();
             return;
           }

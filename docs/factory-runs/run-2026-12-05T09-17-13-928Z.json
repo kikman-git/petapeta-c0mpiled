@@ -1,0 +1,82 @@
+{
+  "id": "2026-12-05T09-17-13-928Z",
+  "kind": "browser",
+  "title": "Replay · missing bookshelf balance",
+  "events": [
+    {
+      "stage": "Signal",
+      "message": "Isolated replay of the reported shelf omission. Revision a52c0003",
+      "at": "2026-12-05T09:17:13.936Z",
+      "agent": "scout"
+    },
+    {
+      "stage": "Reproduce",
+      "message": "QA signs in on phone and desktop, opens the editor, changes the balance and reloads at zero.",
+      "at": "2026-12-05T09:17:23.206Z",
+      "agent": "quinn",
+      "trigger": {
+        "agent": "scout",
+        "stage": "Signal",
+        "at": "2026-12-05T09:17:13.936Z"
+      }
+    },
+    {
+      "stage": "Reproduce",
+      "message": "FACTORY_UI_REGRESSION credit-balance { width: 390, route: 'shelf', expected: 100 }",
+      "at": "2026-12-05T09:17:52.652Z",
+      "agent": "quinn",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Reproduce",
+        "at": "2026-12-05T09:17:23.206Z"
+      }
+    },
+    {
+      "stage": "Implement",
+      "message": "Local Claude Code Opus is repairing the UI against the failed observation.",
+      "at": "2026-12-05T09:17:52.653Z",
+      "agent": "ada",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Reproduce",
+        "at": "2026-12-05T09:17:52.652Z"
+      }
+    },
+    {
+      "stage": "Verify",
+      "message": "QA is testing the proposed patch in Chromium and running the project gate and build.",
+      "at": "2026-12-05T09:18:27.558Z",
+      "agent": "quinn",
+      "trigger": {
+        "agent": "ada",
+        "stage": "Implement",
+        "at": "2026-12-05T09:17:52.653Z"
+      }
+    },
+    {
+      "stage": "Review",
+      "message": "A separate read-only Opus session is reviewing the tested diff.",
+      "at": "2026-12-05T09:19:02.772Z",
+      "agent": "ren",
+      "trigger": {
+        "agent": "quinn",
+        "stage": "Verify",
+        "at": "2026-12-05T09:18:27.558Z"
+      }
+    },
+    {
+      "stage": "Result",
+      "message": "QA reproduced the missing number, verified the agent’s patch and received independent approval. Replay ended before publication.",
+      "at": "2026-12-05T09:19:11.561Z",
+      "agent": "ren",
+      "trigger": {
+        "agent": "ren",
+        "stage": "Review",
+        "at": "2026-12-05T09:19:02.772Z"
+      }
+    }
+  ],
+  "base": "a52c0003a971e891d6e9f593547b4ded8c302241",
+  "status": "verified",
+  "patch": "2026-12-05T09-17-13-928Z.patch"
+}
