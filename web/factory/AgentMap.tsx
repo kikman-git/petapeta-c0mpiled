@@ -14,7 +14,7 @@ const positions: Record<string, [number, number]> = { scout: [.16,56], quinn: [.
 const roles: Record<string,string> = { scout: 'Monitor', quinn: 'QA', ada: 'Development', ren: 'Review', robin: 'Release' };
 const workflow = [['scout','quinn'],['quinn','ada'],['ada','quinn'],['quinn','ren'],['ren','ada'],['ren','robin']];
 
-export function AgentMap({ run, selected, select, live, activeRuns }: { run: AgentRun; activeRuns: AgentRun[]; selected: string; select: (id: string) => void; live: boolean }) {
+export function AgentMap({ run, selected, select, live, }: { run: AgentRun; selected: string; select: (id: string) => void; live: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(700);
   useEffect(() => {
@@ -50,10 +50,9 @@ export function AgentMap({ run, selected, select, live, activeRuns }: { run: Age
       {[...edges.values()].sort((a,b)=>a.count-b.count).map(e=><path key={e.from+e.to} d={route(e.from,e.to)} className={e.count ? 'edge used' : 'edge possible'} markerEnd={'url(#arrow-'+(e.count?'used':'possible')+')'}/>)}</svg>
     {agents.map(a=>{
       const lastOwned = run.events.filter(e=>eventOwner(e)?.id === a.id).at(-1);
-      const active = activeRuns.find(r => eventOwner(r.events.at(-1))?.id === a.id);
-      const isCurrent = current===a.id || !!active;
-      const status = isCurrent ? (!live ? 'Last known' : (active?.status ?? run.status) === 'awaiting merge' ? 'Waiting for merge' : (active?.events.at(-1)?.stage ?? lastOwned?.stage)) : lastOwned ? 'Participated' : 'No handoff';
-      return <button key={a.id} title={active?.events.at(-1)?.message ?? lastOwned?.message ?? a.responsibility} className={'agent-node'+(isCurrent && live?' current':'')} aria-pressed={selected===a.id}
+      const isCurrent = current===a.id;
+      const status = isCurrent ? (!live ? 'Last known' : run.status === 'awaiting merge' ? 'Waiting for merge' : lastOwned?.stage) : lastOwned ? 'Participated' : 'No handoff';
+      return <button key={a.id} title={lastOwned?.message ?? a.responsibility} className={'agent-node'+(isCurrent && live?' current':'')} aria-pressed={selected===a.id}
         aria-label={a.name+' · '+roles[a.id]+' · '+status} onClick={()=>select(a.id)}
         style={{left:(positions[a.id][0]*100)+'%',top:positions[a.id][1],width:box}}>
         <small>{roles[a.id]}</small><strong>{a.name}</strong><span>{status}</span></button>;
