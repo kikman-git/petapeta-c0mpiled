@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function realUser() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider in ['apple.com', 'google.com'];
+    }
+    function isOwner(data) { return realUser() && data.ownerId == request.auth.uid; }
+
+    // Every write goes through the functions; the browser only reads its own books.
+    match /picturebooks/{id} {
+      allow read: if isOwner(resource.data);
+      match /messages/{message} { allow read: if isOwner(resource.data); }
+    }
+  }
+}

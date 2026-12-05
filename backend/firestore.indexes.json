@@ -1,0 +1,6 @@
+{
+  "indexes": [
+    { "collectionGroup": "messages", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "ownerId", "order": "ASCENDING" }, { "fieldPath": "at", "order": "ASCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

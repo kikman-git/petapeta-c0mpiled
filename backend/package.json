@@ -1,0 +1,15 @@
+{
+  "name": "ehon-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "emulators": "firebase emulators:start --project demo-ehon --only auth,firestore,functions",
+    "release:check": "firebase deploy --project dev --only functions:ehon,firestore --dry-run --non-interactive --force",
+    "release": "firebase deploy --project dev --only firestore --non-interactive && firebase deploy --project dev --only functions:ehon --non-interactive --force",
+    "release:web": "wrangler pages deploy ../web/dist --project-name your-pages-project --branch master --commit-dirty=true"
+  },
+  "devDependencies": {
+    "firebase-tools": "15.30.0",
+    "wrangler": "^4.0.0"
+  }
+}
