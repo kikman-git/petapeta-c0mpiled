@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chatModel } from '../src/ai/registry';
-import { cases, type EvalCase } from './cases';
+import { cases, familyCases, type EvalCase } from './cases';
 import { playTurn } from './harness';
 import { loadReplay } from './replay';
 
@@ -36,6 +36,9 @@ if (model.id === 'fake-chat') {
 function selected(): EvalCase[] {
   const replay = flag('replay');
   if (replay) return [loadReplay(replay)];
+  const suite = flag('suite');
+  if (suite === 'family') return familyCases;
+  if (suite) throw Error('Unknown evaluation suite: ' + suite);
   const only = flag('case');
   const chosen = only ? cases.filter(item => item.id === only) : cases;
   if (!chosen.length) throw new Error(`No case "${only}". Cases: ${cases.map(item => item.id).join(', ')}`);

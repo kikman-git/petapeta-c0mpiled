@@ -85,6 +85,10 @@ In this [two-minute balance replay](docs/factory-runs/run-2026-12-05T09-17-13-92
 
 The operator dashboard shows active work, decisions and failures, and local and GitHub run history. Select an agent to see its responsibility, assignment, event log and available command traces or patches. Select a run to follow the handoffs. The replay reintroduces the observed shelf omission in a temporary checkout. The agents run normally and end the replay after review. Local workspaces and credentials stay under the ignored `.factory-runs/` directory.
 
+### When a family correction stops at the cover
+
+A tester reported that the illustrator invented family members and later applied corrections only to the cover. The factory now tests the whole sequence with fictional characters. It checks what the maker was asked, which character reference changed, and precisely which pages were queued after approval. A cover repaint alone fails QA even if the tool returns success. [Family QA and tester monitoring](scripts/improvement/README.md#family-continuity)
+
 ### When a successful chat leaves the book unchanged
 
 An internal tester asked for the author credit on a cover to print in white. Peta replied normally but could only adjust the title ink. The fix adds a separate credit colour to the storyteller, web reader and both PDF exports. The regression checks that changing the credit leaves the title and illustration alone. [Storyteller regression](backend/functions/test/storyteller.test.ts) · [PDF regression](backend/functions/test/print.test.ts)

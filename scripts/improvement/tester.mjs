@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { editFeedback } from '../../backend/functions/src/feedback.ts';
+import { coverFamilyCorrection, familyFeedback } from './family-feedback.mjs';
 import { feedbackSignals } from './feedback-signals.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -32,7 +33,7 @@ async function scan() {
   const state = await load();
   const started = Date.now();
   const weekAgo = started - 7 * 86400000;
-  const since = hosted ? started - 2 * 3600000 : Math.max(weekAgo, state.checked - 3600000);
+  const since = hosted ? started - 2 * 3600000 : state.classifierVersion === 2 ? Math.max(weekAgo, state.checked - 3600000) : weekAgo;
   const auth = firebase('auth');
   await firebase('requireAuth').requireAuth({ ...auth.getProjectDefaultAccount(root + 'backend') });
   const client = new (firebase('apiv2').Client)({ urlPrefix: 'https://firestore.googleapis.com', apiVersion: 'v1' });
@@ -52,12 +53,18 @@ async function scan() {
       field: { fieldPath: 'at' }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(since) },
     });
     messages.sort((a, b) => Number(a.fields.at.integerValue) - Number(b.fields.at.integerValue));
-    let priorAsk = '', priorReply = '', ask;
+    let priorAsk = '', priorReply = '', ask, lastCoverCorrection = 0;
     for (const message of messages) {
       const text = message.fields.text?.stringValue ?? '';
       if (message.fields.role.stringValue === 'user') { ask = text; continue; }
       if (ask === undefined) continue;
-      const feedback = editFeedback(ask, text, priorAsk, priorReply);
+      const at = Number(message.fields.at.integerValue);
+      const coverCorrection = coverFamilyCorrection(ask, text);
+      const repeated = coverCorrection && lastCoverCorrection > 0 && at - lastCoverCorrection <= 3600000;
+      if (coverCorrection) lastCoverCorrection = at;
+      const feedback = familyFeedback(ask, priorAsk, priorReply)
+        ?? (repeated ? { topic: 'family-continuity', reason: 'repeated-cover-correction' } : undefined)
+        ?? editFeedback(ask, text, priorAsk, priorReply);
       if (feedback) {
         const id = createHash('sha256').update(message.name).digest('hex');
         state.seen[id] = { ...feedback, at: Number(message.fields.at.integerValue) };
@@ -68,6 +75,7 @@ async function scan() {
     }
   }
   state.checked = started;
+  state.classifierVersion = 2;
   const groups = {};
   for (const [id, item] of Object.entries(state.seen)) {
     if (item.at < weekAgo) { delete state.seen[id]; continue; }
@@ -90,8 +98,17 @@ async function scan() {
   await save(state);
   for (const [topic, group] of Object.entries(groups)) {
     if (state.proposals[topic]?.through >= group.latest) continue;
+    let qa = '';
+    if (topic === 'family-continuity') {
+      try {
+        execFileSync(process.execPath, ['scripts/improvement/family-qa.mjs', '--tester'], { cwd: root, timeout: 260000, stdio: 'inherit' });
+        qa = 'The fictional tool regressions pass on this checkout. Investigate routing or missing evidence before suggesting a new product fix.';
+      } catch {
+        qa = 'The family QA run failed. Inspect its evidence before assigning a cause.';
+      }
+    }
     const prompt = 'You are the PetaPeta triage agent. Read the tracked product source under backend/functions/src and web/src. An internal tester conversation detector found ' +
-      group.count + ' possible incidents in the last seven days. ' + feedbackSignals[topic] +
+      group.count + ' possible incidents in the last seven days. ' + feedbackSignals[topic] + ' ' + qa +
       ' These are heuristic signals. Assess whether the current code already supports this, has a reproducible defect, or needs more evidence. Propose one concrete code change and regression check if justified. Keep legitimate restrictions. Reply in up to 110 words. Use only information in this prompt and product source.';
     const source = await mkdtemp(join(tmpdir(), 'petapeta-tester-triage-'));
     let proposal;

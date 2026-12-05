@@ -17,7 +17,8 @@ export const JOBS = 'pictureJobs';
 export const QUEUED = 'queued';
 
 export type Kind = 'look' | 'sheet' | 'page' | 'cover' | 'back' | 'change' | 'fix';
-export interface PictureRequest { target: string; kind: Kind; instruction?: string; points?: Point[] }
+/** `withCover`: the maker explicitly chose the current front cover (e.g. one they already corrected) as a reference for the hero. */
+export interface PictureRequest { target: string; kind: Kind; instruction?: string; points?: Point[]; withCover?: boolean }
 interface Job extends PictureRequest {
   uid: string; book: string; prompt: string; refs: string[]; shape: Shape;
   /** The part of the picture the book shows; absent on jobs made before books had formats. */
@@ -63,8 +64,15 @@ const CORNERS: Record<Corner, string> = { 'top-left': 'upper left', 'top-right':
 /** With `only`, just those cast lines ("HERO: ..."), so a character who is not in the scene is not even described. */
 function castOf(book: Book, only?: string[]): string {
   const lines = castText(book).split('\n').filter(line => !only || only.some(label => line.startsWith(`${label}:`)));
-  const hero = (!only || only.includes('HERO')) && book.heroNotes ? `HERO DETAILS: ${book.heroNotes}` : '';
-  return [...lines, hero].filter(Boolean).join('\n');
+  const withHero = !only || only.includes('HERO');
+  const hero = withHero && book.heroNotes ? `HERO DETAILS: ${book.heroNotes}` : '';
+  return [...lines, hero, withHero ? headcount(book.heroPeople) : ''].filter(Boolean).join('\n');
+}
+
+function headcount(people: number | undefined): string {
+  if (!Number.isInteger(people) || !people || people < 1) return '';
+  const count = `${people} ${people === 1 ? 'person' : 'people'}`;
+  return `HERO HEADCOUNT: the hero is exactly ${count}. Wherever the hero appears, draw exactly ${count} of them: no more, no fewer, and no extra relatives or bystanders added to the group. Animals are not part of this count; draw an animal only if the cast names one.`;
 }
 const whoLine = (only: string[]) => `WHO IS IN THIS PICTURE: only ${only.join(' and ')} from the cast. No other character from the character sheet appears.`;
 
@@ -127,20 +135,25 @@ export function plan(book: Book, request: PictureRequest): { prompt: string; ref
   const style = `ART STYLE: ${look.prompt}`;
   const cast = `CAST:\n${castOf(book)}`;
   const current = book.pictures[target];
+  const chosenCover = request.withCover ? book.pictures[book.cover || COVER] : undefined;
+  if (request.withCover && !chosenCover) throw new HttpsError('failed-precondition', 'The front cover has no picture to use as a reference.');
+  const coverLine = 'The last attached image is the front cover the maker chose as the reference: draw the hero as they appear there.';
 
   if (kind === 'look') {
+    const redo = !!(instruction && current && !chosenCover);
     return {
-      shape: 'square', visible: { x: 1, y: 1 }, refs: instruction && current ? [current] : [],
-      prompt: [RULES, style, 'Draw the hero alone on a plain background.', cast,
-        instruction && (current ? `The attached image is the current hero. Apply this change: ${instruction}` : `Requested by the maker: ${instruction}`)].filter(Boolean).join('\n\n'),
+      shape: 'square', visible: { x: 1, y: 1 }, refs: [...(redo ? [current] : []), ...(chosenCover ? [chosenCover] : [])],
+      prompt: [RULES, style, book.heroPeople && book.heroPeople > 1 ? 'Draw the group together on a plain background.' : 'Draw the hero alone on a plain background.', cast,
+        instruction && (redo ? `The ${chosenCover ? 'first ' : ''}attached image is the current hero. Apply this change: ${instruction}` : `Requested by the maker: ${instruction}`),
+        chosenCover && coverLine].filter(Boolean).join('\n\n'),
     };
   }
   if (kind === 'sheet') {
     const hero = book.pictures[LOOK_TARGETS[lookIndex]];
     if (!hero) throw new HttpsError('failed-precondition', 'The hero is not drawn yet.');
     return {
-      shape: 'wide', visible: { x: 1, y: 1 }, refs: [hero],
-      prompt: [RULES, style, 'A character sheet of the whole cast. The hero looks like the attached picture.', cast].join('\n\n'),
+      shape: 'wide', visible: { x: 1, y: 1 }, refs: [hero, ...(chosenCover ? [chosenCover] : [])],
+      prompt: [RULES, style, `A character sheet of the whole cast. The hero looks like the ${chosenCover ? 'first ' : ''}attached picture.`, cast, chosenCover && coverLine].filter(Boolean).join('\n\n'),
     };
   }
   const sheet = book.pictures[SHEET];
