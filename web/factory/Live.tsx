@@ -153,7 +153,7 @@ export function Live() {
       </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
     <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
-      <label className="category-filter">Category <select value={selectedCategory} onChange={e => setCategory(e.target.value)}>
+      <label className="category-filter">Category <select aria-label="Category" value={selectedCategory} onChange={e => setCategory(e.target.value)}>
         <option value="">All categories</option>{[...new Set(all.map(category))].sort().map(name=><option key={name}>{name}</option>)}</select></label>
       <label className="priority-filter"><input type="checkbox" checked={priorityOnly} onChange={e => setPriorityOnly(e.target.checked)}/> Only bugs, warnings and decisions</label>
       {!sorted.some(matchesQuery) && <p>No matching local runs.</p>}
