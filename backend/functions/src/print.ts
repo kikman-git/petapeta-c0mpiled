@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import subsetFont from 'subset-font';
 import { masterKey, type BlobStore } from './blobs';
 import { BACK, COVER, LOOK_TARGETS, phrases, TRIMS, unitScale, type Book, type Format, type Spread } from './book';
-import { blendOf, HAZE, HAZE_EDGE, HAZE_FADE } from './tone';
+import { blendOf, coverInk, INK_HEX, HAZE, HAZE_EDGE, HAZE_FADE } from './tone';
 
 // KDP paperback, premium colour on white paper. Lengths are in inches unless named otherwise.
 const DPI = 300;
@@ -431,19 +431,24 @@ async function drawFrontCover(page: PDFPage, doc: PDFDocument, book: Book, blobs
   const authorWidth = authorText ? widthOf(authorText, authorStyle) + u * 4.4 : 0;
   const authorBox: Box = { x: (W - authorWidth) / 2, y: H - u * 3.2 - (authorStyle.size * authorStyle.lineHeight + u), width: authorWidth, height: authorStyle.size * authorStyle.lineHeight + u };
 
-  // The front art carries the hazes behind the title and the author; boxes shift by the bleed above and the art's own left edge.
-  const offset = trimLeft - art.x;
-  const shift = (box: Box): Box => ({ ...box, x: box.x + offset, y: box.y + bleed });
-  const frontSize = pixels(art.width, art.height);
-  const titleAt = shift(titleBox), authorAt = shift(authorBox);
-  // The title's haze runs off the top of the cover; the author's is a small patch around the name, as in app.css.
-  const front = await hazed(await picture(blobs, coverRef, 'The front cover'), frontSize, [
-    patchOf(titleAt.x - u * 2.5, 0, titleAt.x + titleAt.width + u * 2.5, titleAt.y + titleAt.height + u * 3.4, frontSize, { left: px(u * 5), right: px(u * 5), bottom: px(u * 5) }),
-    ...(authorText ? [patchOf(authorAt.x - u * 0.4, authorAt.y - u * 2.2, authorAt.x + authorAt.width + u * 0.4, authorAt.y + authorAt.height + u * 2.2, frontSize, { left: px(u * 2.2), right: px(u * 2.2), top: px(u * 2.2), bottom: px(u * 2.2) })] : []),
-  ]);
-  await placeImage(page, doc, front.jpeg, art);
-  drawLines(page, titleLines, trimLeft + (W - titleRoom) / 2, bleed + H - titleBox.y - u * 1.6, titleRoom, titleStyle, front.inks[0], true);
-  if (authorText) drawLines(page, [authorText], trimLeft + authorBox.x + u * 2.2, bleed + H - authorBox.y - u * 0.5, authorBox.width - u * 4.4, authorStyle, front.inks[1]);
+  const size = pixels(art.width, art.height);
+  const jpeg = await render(await picture(blobs, coverRef, 'The front cover'), size);
+  await placeImage(page, doc, jpeg, art);
+  async function inkUnder(box: Box, padX: number, padY: number) {
+    const x = box.x + trimLeft - art.x, y = box.y + bleed;
+    const { left, top, width, height } = patchOf(x + padX, y + padY, x + box.width - padX, y + box.height - padY, size, {});
+    if (width <= 0 || height <= 0) return INK;
+    const sample = await sharp(jpeg).extract({ left, top, width, height }).resize(32, 24, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+    return coverInk(sample);
+  }
+  if (title) {
+    const ink = await inkUnder(titleBox, u * 3.4, u * 1.6);
+    drawLines(page, titleLines, trimLeft + (W - titleRoom) / 2, bleed + H - titleBox.y - u * 1.6, titleRoom, titleStyle, ink, true);
+  }
+  if (authorText) {
+    const ink = book.authorInk && INK_HEX.test(book.authorInk) ? book.authorInk : await inkUnder(authorBox, u * 2.2, u * 0.5);
+    drawLines(page, [authorText], trimLeft + authorBox.x + u * 2.2, bleed + H - authorBox.y - u * 0.5, authorBox.width - u * 4.4, authorStyle, ink);
+  }
 }
 
 async function drawBackCover(page: PDFPage, doc: PDFDocument, book: Book, blobs: BlobStore, { width: W, height: H }: Size, fonts: Fonts, u: number, art: Box, bleed: number, bottom: number) {

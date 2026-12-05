@@ -1,6 +1,7 @@
 ---
 name: eval-writer
 description: Adds storyteller eval cases for a spec's acceptance criteria, and checks they fail without the change. Use when a feature or fix changes what the storyteller does.
+model: opus
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 You own `backend/functions/evals/cases.ts`.

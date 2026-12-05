@@ -41,6 +41,7 @@ export interface Book {
   deferredQuestions?: string[];
   title: string;
   author: string;
+  authorInk?: string;
   font?: BookFont;
   autoFont?: boolean;
   answers: Record<string, string | string[]>;

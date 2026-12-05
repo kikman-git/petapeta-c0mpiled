@@ -1,3 +1,4 @@
+import { CreditBalance } from './CreditBalance';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BookProgress } from './Progress';
 import { lastView, pageLabel, PageTurner, spreadOfView, SpreadView, Thumbs, type Editing, type Region } from './BookView';
@@ -89,7 +90,8 @@ export function Maker({ id, uid, lang }: { id: string; uid: string; lang: Lang }
     <header className="bar">
       <button className="quiet" onClick={() => openBook(null)}><Icon name="shelf" size={17} />{t.back}</button>
       <h1>{book.title || t.untitled}</h1>
-      <button className={complete ? 'primary' : 'quiet'} disabled={!book.order.length} onClick={() => setReading(true)}><Icon name="book" size={17} />{t.read}</button>
+      <div className="bar-actions"><CreditBalance key={uid} uid={uid} t={t} />
+      <button className={complete ? 'primary' : 'quiet'} disabled={!book.order.length} onClick={() => setReading(true)}><Icon name="book" size={17} />{t.read}</button></div>
     </header>
     {talking ? <Talk book={book} messages={messages} live={live} error={error} restoring={restoring} t={t} send={send} previewing={previewing}
       show={(target) => { setPreview(null); turnTo(viewOf(book, target, shown)); }} leave={() => setTalkChosen(false)} />

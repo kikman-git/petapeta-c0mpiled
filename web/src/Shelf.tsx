@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CreditBalance } from './CreditBalance';
 import { signOut } from './cloud/session';
 import { coverRef, createBook, deleteBook, pictureUrl, watchBooks, type Book } from './data';
 import { strings, type Lang } from './i18n';
@@ -43,6 +44,7 @@ export function Shelf({ uid, name, lang, setLang }: { uid: string; name: string;
     <header className="bar">
       <span className="wordmark"><Icon name="book" size={26} />ぺたぺた</span>
       <div className="bar-actions">
+        <CreditBalance key={uid} uid={uid} t={t} />
         <button className="quiet" onClick={() => setLang(lang === 'ja' ? 'en' : 'ja')} lang={lang === 'ja' ? 'en' : 'ja'}>{lang === 'ja' ? 'English' : '日本語'}</button>
         <button className="quiet" onClick={() => void signOut()} title={name}>{t.signOut}</button>
       </div>

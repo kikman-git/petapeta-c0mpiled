@@ -28,7 +28,7 @@ async function calling(name: string, input: Record<string, unknown>, overrides: 
   };
   const snapshot = { exists: true, data: () => current, get: () => undefined };
   const db = {
-    doc: (path: string) => ({ path }),
+    doc: (path: string) => ({ path, update: async (patch: Record<string, unknown>) => { changes.push(patch); }, get: async () => snapshot }),
     runTransaction: (run: (tx: unknown) => Promise<void>) => run({ get: async () => snapshot, create: (_: unknown, job: { instruction: string; refs: string[] }) => { jobs.push(job); }, update: (_: unknown, patch: Record<string, unknown>) => { changes.push(patch); } }),
   };
   const turn = { db, uid: 'u', bookId: 'b', book: structuredClone(current), limits: null, focus: null, region: [], send: () => {} } as unknown as Turn;
@@ -70,4 +70,18 @@ test('drawing chooses the lettering without a font card and preserves the makerâ
   const manual = await calling('draw_book', { look: 1, font: 'mincho' }, { font: 'gothic' });
   assert.equal(manual.answer?.isError, false, manual.answer?.output);
   assert.equal(Object.hasOwn(manual.changes[0], 'font'), false);
+});
+
+test('the maker can change only the cover credit ink and restore automatic contrast', async () => {
+  const white = await calling('set_details', { author_colour: '#FFFFFF' });
+  assert.equal(white.answer?.isError, false, white.answer?.output);
+  assert.equal(white.changes[0].authorInk, '#ffffff');
+  assert.equal(Object.hasOwn(white.changes[0], 'title'), false);
+  assert.equal(white.jobs.length, 0);
+  const reset = await calling('set_details', { author_colour: 'auto' });
+  assert.equal(reset.answer?.isError, false);
+  assert.ok(Object.hasOwn(reset.changes[0], 'authorInk'));
+  const invalid = await calling('set_details', { author_colour: 'invalid' });
+  assert.equal(invalid.answer?.isError, true);
+  assert.deepEqual(invalid.changes, []);
 });

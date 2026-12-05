@@ -4,7 +4,7 @@ import { BACK, COVER, coverRef, pictureUrl, type Book, type Point, type Spread }
 import type { Strings } from './i18n';
 import { Icon } from './ui/Icon';
 import { Drawing } from './Progress';
-import { blendOf, HAZE } from '../../backend/functions/src/tone';
+import { blendOf, coverInk, INK_HEX, HAZE } from '../../backend/functions/src/tone';
 
 export interface Region { spread: string; points: Point[] }
 export interface Editing {
@@ -127,6 +127,25 @@ function hazeUrl(cells: number[][]): string {
   return `url(${canvas.toDataURL()})`;
 }
 
+function tintCover(element: HTMLElement, url: string | undefined, current: () => boolean) {
+  const frame = element.offsetParent as HTMLElement | null;
+  element.style.removeProperty('--ink-over');
+  if (!url || !frame?.offsetWidth || !frame.offsetHeight) return;
+  const pad = getComputedStyle(element);
+  const x = parseFloat(pad.paddingLeft), y = parseFloat(pad.paddingTop);
+  const area = {
+    x: (element.offsetLeft + x) / frame.offsetWidth, y: (element.offsetTop + y) / frame.offsetHeight,
+    width: (element.offsetWidth - x - parseFloat(pad.paddingRight)) / frame.offsetWidth,
+    height: (element.offsetHeight - y - parseFloat(pad.paddingBottom)) / frame.offsetHeight,
+  };
+  if (area.width <= 0 || area.height <= 0) return;
+  const ratio = frame.offsetWidth / frame.offsetHeight;
+  thumb(url).then(image => {
+    const pixels = current() ? pixelsUnder(image, ratio, area) : null;
+    if (pixels) element.style.setProperty('--ink-over', coverInk(pixels));
+  }).catch(() => undefined);
+}
+
 /** Takes an element's ink and the haze behind it (its ::before) from the picture that fills its offset parent. */
 function tint(element: HTMLElement, url: string | undefined, current: () => boolean) {
   const frame = element.offsetParent as HTMLElement | null;
@@ -238,7 +257,7 @@ function CoverLine({ value, max, label, empty, t, save, render, multiline, art }
   useReblend(() => {
     const element = line.current;
     const url = latest.current;
-    if (element) tint(element, url, () => latest.current === url && line.current === element);
+    if (element) tintCover(element, url, () => latest.current === url && line.current === element);
   });
   useEffect(() => { if (saving !== null && value === saving) setSaving(null); }, [value, saving]);
   const shown = saving ?? value;
@@ -280,7 +299,7 @@ export function SpreadView({ book, view, t, edit }: { book: Book; view: number; 
               render={(text, props) => <h2 {...props} data-size={sizeOf(text, book.lang)}>{text}</h2>} />
           : <h2 data-size={sizeOf(t.emptyBook, book.lang)}>{edit ? t.emptyBook : ''}</h2>}
         {book.title && <CoverLine art={art && pictureUrl(coverRef(book), 256)} value={book.author} max={40} label={t.editAuthor} empty={t.addAuthor} t={t} save={edit && ((next) => edit.saveCover('author', next))}
-          render={(text, props) => <p {...props} className="cover-author">{props['data-empty'] ? text : `${t.author}　${text}`}</p>} />}
+          render={(text, props) => <p {...props} className="cover-author" style={book.authorInk && INK_HEX.test(book.authorInk) ? { color: book.authorInk } : undefined}>{props['data-empty'] ? text : `${t.author}　${text}`}</p>} />}
         {painting && <Drawing book={book} target={COVER} t={t} />}
       </div>
     </div>;

@@ -12,6 +12,14 @@
     "check": "pnpm --filter ehon-functions build && pnpm --filter ehon-web check",
     "test": "pnpm --filter ehon-functions test",
     "gate": "node scripts/factory/gate.mjs",
-    "eval": "pnpm --filter ehon-functions eval"
+    "factory:tester": "node --experimental-strip-types scripts/improvement/tester.mjs",
+    "factory:dashboard": "node --env-file-if-exists=.factory-runs/factory.env web/factory/server.mjs",
+    "factory:demo": "pnpm --filter ehon-functions exec tsx evals/incident-demo.mts",
+    "factory:cover": "pnpm --filter ehon-functions exec tsx --test --test-name-pattern=front-cover test/print.test.ts",
+    "factory:redraw": "pnpm --filter ehon-functions exec tsx evals/factory-demo.mts",
+    "eval": "pnpm --filter ehon-functions eval",
+    "factory:balance": "pnpm --dir backend/functions build && pnpm --dir backend exec firebase emulators:exec --project demo-ehon --only auth,firestore,functions \"node ../web/qa/balance.mjs\"",
+    "factory:worker": "node --env-file-if-exists=.factory-runs/factory.env scripts/improvement/browser-worker.mjs",
+    "factory:status": "node scripts/factory/status.mjs"
   }
 }

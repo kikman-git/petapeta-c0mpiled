@@ -1,5 +1,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { INK_HEX } from './tone';
+import { completedEdit } from './feedback';
 import { randomUUID } from 'node:crypto';
 import { ModelError, textOf, toolCalls, type ChatModel, type ChatReply, type ChatRequest, type Content, type Message, type ToolDef } from './ai/types';
 import { BACK, COVER, LOOK_TARGETS, pagesOf, SHEET, SIZE_LABELS, type Book, type Format, type Card, type ChatChunk, type Corner, type Lang, type Point, type Spread } from './book';
@@ -15,6 +17,8 @@ import { blankSpreads, castText, fill, nextQuestion, scenarios, slotsOf, unfold,
 import type { Question, Scenario } from './scenarios/types';
 
 export interface Turn {
+  completedEdits?: Set<NonNullable<ReturnType<typeof completedEdit>>>;
+  providerRefusal?: boolean;
   db: Firestore; uid: string; bookId: string; book: Book; limits: Limits;
   focus: string | null; region: Point[];
   blobs(): BlobStore;
@@ -383,11 +387,17 @@ function toolsFor(turn: Turn): Tool[] {
     tools.push({
       name: 'set_details', step: { ja: '表紙をととのえています…', en: 'Updating the cover…' },
       description: 'Set the title, the author or the cover picture.',
-      schema: { type: 'object', properties: { title: { type: 'string' }, author: { type: 'string' }, cover_spread: { type: 'integer' } } },
+      schema: { type: 'object', properties: { title: { type: 'string' }, author: { type: 'string' }, author_colour: { type: 'string', description: 'Ink for the author credit alone. Use #rrggbb, or "auto" for automatic contrast. No redraw is needed.' }, cover_spread: { type: 'integer' } } },
       async run(input, t) {
         const patch: Record<string, unknown> = {};
         if (input.title !== undefined) patch.title = str(input.title, 60) ?? fail('A title of up to 60 characters is needed.');
         if (input.author !== undefined) patch.author = str(input.author, 40) ?? fail('An author name of up to 40 characters is needed.');
+        if (input.author_colour !== undefined) {
+          const ink = String(input.author_colour).trim().toLowerCase();
+          if (ink !== 'auto' && !INK_HEX.test(ink)) fail('author_colour must be #rrggbb or "auto".');
+          patch.authorInk = ink === 'auto' ? FieldValue.delete() : ink;
+          if (t.book.print) patch.print = FieldValue.delete();
+        }
         if (input.cover_spread !== undefined) patch.cover = spreadAt(t, input.cover_spread).id;
         if (!Object.keys(patch).length) fail('Nothing to set.');
         await save(t, patch);
@@ -659,7 +669,7 @@ function describe(turn: Turn): string {
     `Language of the book: ${book.lang === 'ja' ? 'Japanese' : 'English'}`,
     `Kind: ${scenario ? `the ready-made book "${scenario.id}"` : book.theme ? 'themed story: ' + book.theme : book.order.length ? 'the maker\'s own story' : 'not chosen yet'}`,
     `Book lettering: ${!book.font ? 'not chosen yet; you choose it when drawing the book' : `${book.font} (${book.autoFont ? 'your choice' : 'the maker\'s choice'})`}`,
-    `Title: ${book.title || '(none yet)'} | Author on the cover: ${book.author || '(not asked yet)'}`,
+    `Title: ${book.title || '(none yet)'} | Author on the cover: ${book.author || '(not asked yet)'} | Author credit ink: ${book.authorInk ?? 'auto'}`,
     `Shape of the printed book: ${book.format ? `${book.format} (${cm(book.format)})` : book.pictures[SHEET] ? 'square (drawn before books had a print shape; it cannot be printed until a shape is set and every picture redrawn)' : 'not chosen yet'}`,
   ];
   if (book.print) lines.push(`Print files: made ${new Date(book.print.at).toISOString()} for ${book.print.format}, ${book.print.pages} pages${book.updatedAt > book.print.at + 60_000 ? ' (the book changed since)' : ''}`);
@@ -754,6 +764,7 @@ export async function replyWithPatience(model: ChatModel, request: ChatRequest, 
 
 export async function runTurn(model: ChatModel, turn: Turn, history: Message[], signal?: AbortSignal): Promise<string> {
   const messages = [...history];
+  turn.completedEdits = new Set();
   const said: string[] = [];
   let breakBefore = false;
   for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -770,6 +781,7 @@ export async function runTurn(model: ChatModel, turn: Turn, history: Message[], 
     const text = textOf(reply.message).trim();
     if (text) { said.push(text); breakBefore = true; }
     const calls = toolCalls(reply.message);
+    if (reply.stop === 'refusal') turn.providerRefusal = true;
     if (!calls.length || reply.stop === 'refusal' || reply.stop === 'length') break;
     const results: Content[] = [];
     for (const call of calls) {
@@ -785,6 +797,8 @@ export async function runTurn(model: ChatModel, turn: Turn, history: Message[], 
           output = { error: error instanceof Error ? error.message : String(error), ...(error instanceof HttpsError && error.details ? { details: error.details } : {}) };
         }
       }
+      const edit = !isError && completedEdit(call.name, call.input);
+      if (edit) turn.completedEdits.add(edit);
       results.push({ type: 'tool_result', callId: call.id, output: JSON.stringify(output), isError });
     }
     messages.push({ role: 'user', content: results });

@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-05T08-52-59-000Z",
+  "kind": "release-record",
+  "title": "Show remaining credits on the bookshelf and in the editor",
+  "status": "deployed",
+  "base": "fc83cae",
+  "url": "https://7c585f4d.petapeta-dev.pages.dev/",
+  "events": [
+    {"stage":"Tester report","at":"2026-12-05T08:52:59.000Z","message":"A maker could open the bookshelf without seeing how many credits remained. The bookshelf had no balance display, and the editor hid missing or unreadable balances."},
+    {"stage":"Browser evidence","at":"2026-12-05T08:54:48.000Z","message":"The original fc83cae bookshelf failed the Japanese phone check at 390 px, where QA expected 100 credits. The repaired build showed the real opening balance, a live change to 37, and zero after reload."},
+    {"stage":"Production release","at":"2026-12-05T08:56:01.000Z","message":"The initial repair was deployed from original master c138410. Firebase deployed walletBalance and Cloudflare published build 7c585f4d. The production site served assets/index-CDaFIrKV.js."}
+  ]
+}

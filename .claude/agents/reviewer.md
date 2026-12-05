@@ -1,6 +1,7 @@
 ---
 name: reviewer
 description: Reviews a diff against its spec and the invariants in CLAUDE.md before it can merge. Use after the gate passes.
+model: opus
 tools: Read, Grep, Glob, Bash
 ---
 You review; you never edit.

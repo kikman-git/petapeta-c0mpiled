@@ -3,7 +3,7 @@ import { fontOf } from './fonts';
 import { VERSIONS_KEPT, type Book } from './book';
 
 /** What "back to here" puts back; drawing progress, print files and the turn lock are about now, not then. */
-const KEPT = ['scenario', 'theme', 'font', 'autoFont', 'deferredQuestions', 'title', 'author', 'answers', 'cast', 'heroNotes', 'order', 'spreads', 'looks', 'look', 'pictures', 'history', 'cover', 'coverNote', 'backNote', 'format'] as const;
+const KEPT = ['scenario', 'theme', 'font', 'autoFont', 'deferredQuestions', 'title', 'author', 'authorInk', 'answers', 'cast', 'heroNotes', 'order', 'spreads', 'looks', 'look', 'pictures', 'history', 'cover', 'coverNote', 'backNote', 'format'] as const;
 export type Saved = Partial<Pick<Book, typeof KEPT[number]>>;
 
 export function savedOf(book: Partial<Book>): Saved {
@@ -12,10 +12,10 @@ export function savedOf(book: Partial<Book>): Saved {
   return saved as Saved;
 }
 
-export function restorePatch(current: Pick<Book, 'history' | 'font'>, saved: Saved): Record<string, unknown> {
+export function restorePatch(current: Pick<Book, 'history' | 'font' | 'authorInk'>, saved: Saved): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
   for (const key of KEPT) patch[key] = saved[key] ?? FieldValue.delete();
-  if (fontOf(current.font) !== fontOf(saved.font)) patch.print = FieldValue.delete();
+  if (fontOf(current.font) !== fontOf(saved.font) || current.authorInk !== saved.authorInk) patch.print = FieldValue.delete();
   // Every picture drawn stays in its page's versions whichever way the book goes, so none is lost.
   const history: Record<string, string[]> = {};
   for (const source of [saved.history ?? {}, current.history ?? {}]) {

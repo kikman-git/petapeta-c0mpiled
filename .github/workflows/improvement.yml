@@ -1,0 +1,227 @@
+name: Production improvement loop
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: production-improvement
+
+jobs:
+  observe:
+    if: vars.FACTORY_ENABLED == 'true' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read, id-token: write }
+    env:
+      HAS_TESTER: ${{ secrets.FACTORY_TESTER_UID != '' }}
+    outputs:
+      signal: ${{ steps.tester.outputs.signal || steps.scan.outputs.signal }}
+      count: ${{ steps.tester.outputs.count || steps.scan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.FACTORY_WIF_PROVIDER }}
+          service_account: ${{ vars.FACTORY_LOG_READER }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - if: env.HAS_TESTER == 'true'
+        uses: pnpm/action-setup@v4
+      - if: env.HAS_TESTER == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: env.HAS_TESTER == 'true'
+        run: pnpm install --frozen-lockfile
+      - id: tester
+        if: env.HAS_TESTER == 'true'
+        continue-on-error: true
+        run: node --experimental-strip-types scripts/improvement/tester.mjs --github
+        env:
+          FACTORY_TESTER_UID: ${{ secrets.FACTORY_TESTER_UID }}
+          FACTORY_LOG_PROJECT: ${{ vars.FACTORY_LOG_PROJECT }}
+          GH_TOKEN: ${{ github.token }}
+      - id: scan
+        if: steps.tester.outputs.signal == ''
+        run: node scripts/improvement/observe.mjs
+        env:
+          LOG_PROJECT: ${{ vars.FACTORY_LOG_PROJECT }}
+          GH_TOKEN: ${{ github.token }}
+
+  investigate:
+    needs: observe
+    if: needs.observe.outputs.signal != ''
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    timeout-minutes: 25
+    outputs:
+      ready: ${{ steps.agents.outputs.ready }}
+      test: ${{ steps.agents.outputs.test }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+      - id: agents
+        run: node scripts/improvement/agents.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SIGNAL: ${{ needs.observe.outputs.signal }}
+          COUNT: ${{ needs.observe.outputs.count }}
+      - if: steps.agents.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: proposed-fix
+          path: |
+            ${{ runner.temp }}/regression.patch
+            ${{ runner.temp }}/product.patch
+
+  verify:
+    needs: investigate
+    if: needs.investigate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with: { name: proposed-fix, path: '${{ runner.temp }}/proposal' }
+      - name: Require an assertion failure on the old product
+        env:
+          TEST_FILE: ${{ needs.investigate.outputs.test }}
+        run: |
+          git apply "$RUNNER_TEMP/proposal/regression.patch"
+          cd backend/functions
+          if pnpm exec tsx --test --test-reporter=tap "../../$TEST_FILE" > "$RUNNER_TEMP/red.tap" 2>&1; then
+            echo "Test already passed before the fix"; exit 1
+          fi
+          cat "$RUNNER_TEMP/red.tap"
+          grep -q 'ERR_ASSERTION' "$RUNNER_TEMP/red.tap"
+      - name: Check the fix and run the full suite
+        run: |
+          git apply "$RUNNER_TEMP/proposal/product.patch"
+          if node -e "process.exit(require('./package.json').scripts.gate ? 0 : 1)"; then
+            pnpm gate
+          else
+            pnpm check
+            pnpm test
+          fi
+          pnpm build
+
+  propose:
+    needs: [observe, verify]
+    outputs:
+      pr: ${{ steps.publish.outputs.pr }}
+      sha: ${{ steps.publish.outputs.sha }}
+      branch: ${{ steps.publish.outputs.branch }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: proposed-fix, path: '${{ runner.temp }}/proposal' }
+      - id: publish
+        env:
+          SIGNAL: ${{ needs.observe.outputs.signal }}
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          branch="factory/$SIGNAL-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$branch"
+          git apply --index "$RUNNER_TEMP/proposal/regression.patch" "$RUNNER_TEMP/proposal/product.patch"
+          git -c user.name=petapeta-factory -c user.email=factory@users.noreply.github.com commit -m "Fix observed $SIGNAL regression"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "The regression failed on the original code and the full suite passed with the fix. [Inspect the run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "$RUNNER_TEMP/body.md"
+          pr=$(gh pr create --base "$BASE" --head "$branch" --title "Factory fix for $SIGNAL" --body-file "$RUNNER_TEMP/body.md")
+          echo "pr=${pr##*/}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+  review_pr:
+    needs: propose
+    permissions: { contents: write, pull-requests: write }
+    uses: ./.github/workflows/factory-review.yml
+    with:
+      pr: ${{ needs.propose.outputs.pr }}
+      tested_sha: ${{ needs.propose.outputs.sha }}
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  rework:
+    needs: [review_pr, propose]
+    if: needs.review_pr.outputs.verdict == 'REWORK'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.propose.outputs.sha }}', persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: 'review-${{ needs.propose.outputs.sha }}', path: '${{ runner.temp }}/feedback' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          { echo 'Address the independent PR review below. Only edit existing backend/functions/src TypeScript product files. Preserve tests.'; cat "$RUNNER_TEMP/feedback/review.md"; } |
+            claude -p --model opus --restricted --strict-mcp-config --no-session-persistence --tools Read,Grep,Glob,Edit --allowedTools Read,Grep,Glob,Edit --max-budget-usd 2
+          git add -A
+          git diff --cached --quiet && { echo 'No correction produced'; exit 1; }
+          if git diff --cached --name-only | grep -Ev '^backend/functions/src/[a-zA-Z0-9_/-]+\.ts$'; then exit 1; fi
+          git diff --cached > "$RUNNER_TEMP/correction.patch"
+      - uses: actions/upload-artifact@v4
+        with: { name: correction, path: '${{ runner.temp }}/correction.patch' }
+
+  verify_correction:
+    needs: [rework, propose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.propose.outputs.sha }}', persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: correction, path: '${{ runner.temp }}/fix' }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          git apply "$RUNNER_TEMP/fix/correction.patch"
+          pnpm install --frozen-lockfile
+          if node -e "process.exit(require('./package.json').scripts.gate ? 0 : 1)"; then pnpm gate; else pnpm check && pnpm test; fi
+          pnpm build
+
+  update_pr:
+    needs: [verify_correction, propose]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs:
+      sha: ${{ steps.update.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.propose.outputs.sha }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: correction, path: '${{ runner.temp }}/fix' }
+      - id: update
+        env:
+          BRANCH: ${{ needs.propose.outputs.branch }}
+        run: |
+          git apply --index "$RUNNER_TEMP/fix/correction.patch"
+          git -c user.name=petapeta-factory -c user.email=factory@users.noreply.github.com commit -m "Address factory PR review"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  review_correction:
+    needs: [propose, update_pr]
+    permissions: { contents: write, pull-requests: write }
+    uses: ./.github/workflows/factory-review.yml
+    with:
+      pr: ${{ needs.propose.outputs.pr }}
+      tested_sha: ${{ needs.update_pr.outputs.sha }}
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

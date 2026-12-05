@@ -1,5 +1,7 @@
 {
   "id": "replay:example-redraw",
+  "requirement": "Queue one redraw of the selected spread with the requested red scarf.",
+  "expectedRedraw": { "target": "a", "instructionTerms": ["red", "scarf"] },
   "book": {
     "lang": "en", "title": "Bruno Goes Out", "author": "Sam", "cast": "HERO: a small brown dog.", "format": "landscape", "font": "gothic",
     "look": 0, "looks": [{ "id": "watercolor", "name": "Watercolour" }], "order": ["a"],

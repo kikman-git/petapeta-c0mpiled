@@ -28,6 +28,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: --model opus
           prompt: |
             Act as the reviewer agent defined in .claude/agents/reviewer.md for this pull request.
             Follow its steps against CLAUDE.md and the linked spec, and post the verdict as a PR comment.

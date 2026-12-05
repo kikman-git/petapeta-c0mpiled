@@ -1,0 +1,51 @@
+name: Signed-in browser QA
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - uses: ./.github/actions/browser-qa
+      - run: pnpm factory:balance
+      - if: github.event_name == 'push' && startsWith(github.ref_name, 'factory/ui-balance-')
+        run: |
+          git diff HEAD^ HEAD | git apply --reverse --check
+          git reset --soft HEAD^
+          node scripts/improvement/ui-patch.mjs > "$RUNNER_TEMP/reviewed.patch"
+          pnpm gate
+          pnpm build
+  publish:
+    needs: browser
+    if: github.event_name == 'push' && github.actor == github.repository_owner && startsWith(github.ref_name, 'factory/ui-balance-')
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          parent=$(git rev-parse HEAD^)
+          test "$GITHUB_REF_NAME" = "factory/ui-balance-$parent"
+          test "$(git log -1 --format='%(trailers:key=Local-Opus-Review,valueonly)')" = APPROVE
+          number=$(gh pr list --head "$GITHUB_REF_NAME" --base "$BASE" --state all --json number -q '.[0].number')
+          if [[ -z "$number" ]]; then
+            echo "Local Opus approved this change after the browser regression passed. [Independent GitHub QA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "$RUNNER_TEMP/body.md"
+            url=$(gh pr create --base "$BASE" --head "$GITHUB_REF_NAME" --title 'Restore the signed-in credit balance' --body-file "$RUNNER_TEMP/body.md")
+            number=${url##*/}
+          fi
+          if [[ "$(gh pr view "$number" --json state -q .state)" == OPEN ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$BASE" --jq .sha)" = "$parent"
+            gh pr merge "$number" --merge --match-head-commit "$GITHUB_SHA"
+          fi
