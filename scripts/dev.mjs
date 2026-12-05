@@ -1,9 +1,17 @@
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync } from 'node:fs';
 import { delimiter } from 'node:path';
+
+for (const [example, local] of [['backend/functions/.env.example', 'backend/functions/.env.local'], ['backend/functions/.secret.example', 'backend/functions/.secret.local']]) {
+  if (!existsSync(local)) { copyFileSync(example, local); console.log(`Made ${local}; put your models and keys there (see README).`); }
+}
 
 // The Firestore emulator needs Java; Homebrew's openjdk is keg-only, so it is not on PATH by default.
 const java = [process.env.JAVA_HOME, '/opt/homebrew/opt/openjdk@21', '/usr/local/opt/openjdk@21', '/opt/homebrew/opt/openjdk'].find(home => home && existsSync(`${home}/bin/java`));
+if (!java && spawnSync('java', ['-version']).status !== 0) {
+  console.error('The Firestore emulator needs Java 21+: `brew install openjdk@21` on macOS, or any JDK on your PATH.');
+  process.exit(1);
+}
 const env = { ...process.env, ...(java ? { JAVA_HOME: java, PATH: `${java}/bin${delimiter}${process.env.PATH}` } : {}) };
 
 const run = (name, args) => {

@@ -34,6 +34,10 @@ const hearModelId = defineString('HEAR_MODEL', { default: '' });
 const voiceProvider = defineString('VOICE_PROVIDER', { default: 'fake' });
 const voiceModelId = defineString('VOICE_MODEL', { default: '' });
 const voiceName = defineString('VOICE_NAME', { default: '' });
+const compatibleBaseUrl = defineString('COMPATIBLE_BASE_URL', { default: '' });
+const compatibleChatOptions = defineString('COMPATIBLE_CHAT_OPTIONS', { default: '' });
+const compatibleKey = defineSecret('COMPATIBLE_API_KEY');
+const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 const aiEndpoint = defineString('AI_ENDPOINT', { default: '' });
 const aiKey = defineSecret('AI_API_KEY');
 const turnsPerHour = defineInt('LIMIT_TURNS_PER_HOUR', { default: 120 });
@@ -41,6 +45,7 @@ const picturesPerDay = defineInt('LIMIT_PICTURES_PER_DAY', { default: 90 });
 const voicePerHour = defineInt('LIMIT_VOICE_PER_HOUR', { default: 600 });
 const r2Endpoint = defineString('R2_ENDPOINT', { default: '' });
 const r2Bucket = defineString('R2_BUCKET', { default: '' });
+const aiSecrets = [compatibleKey, anthropicKey, aiKey];
 const r2AccessKey = defineSecret('R2_ACCESS_KEY_ID');
 const r2SecretKey = defineSecret('R2_SECRET_ACCESS_KEY');
 
@@ -53,10 +58,14 @@ const SPOKEN_CHARS = 1500;
 // A fifth of a second of sound: small enough to start at once, large enough to play without seams.
 const SOUND_BYTES = 9600;
 
+// The emulator asks Secret Manager for any empty secret, so .secret.local holds "none" until a key is added.
+const jsonOf = (text: string) => (text.trim() ? JSON.parse(text) as Record<string, unknown> : undefined);
+const keyOf = (secret: ReturnType<typeof defineSecret>) => (secret.value() === 'none' ? '' : secret.value());
 const ai = (): AiConfig => ({
   chatProvider: chatProvider.value(), chatModel: chatModelId.value(), imageProvider: imageProvider.value(), imageModel: imageModelId.value(),
   hearProvider: hearProvider.value(), hearModel: hearModelId.value(), voiceProvider: voiceProvider.value(), voiceModel: voiceModelId.value(),
-  gateway: { endpoint: aiEndpoint.value(), key: aiKey.value() }, lenient: emulated,
+  compatible: { baseUrl: compatibleBaseUrl.value(), key: keyOf(compatibleKey), chatOptions: jsonOf(compatibleChatOptions.value()) }, anthropicKey: keyOf(anthropicKey),
+  gateway: { endpoint: aiEndpoint.value(), key: keyOf(aiKey) }, lenient: emulated,
 });
 const limits = (): Limits => ({ turnsPerHour: turnsPerHour.value(), picturesPerDay: picturesPerDay.value() });
 const localBlobs = () => new LocalBlobs(resolve(__dirname, '..', '.blobs'));
@@ -122,7 +131,7 @@ export const bookCreate = onCall(guard, async request => {
 interface ChatInput { book?: unknown; text?: unknown; pick?: unknown; focus?: unknown; region?: unknown; talk?: unknown }
 
 export const bookChat = onCall<ChatInput, Promise<{ ok: true }>, ChatChunk>(
-  { ...guard, secrets: [aiKey, r2AccessKey, r2SecretKey], memory: '1GiB', timeoutSeconds: 300 },
+  { ...guard, secrets: [...aiSecrets, r2AccessKey, r2SecretKey], memory: '1GiB', timeoutSeconds: 300 },
   async (request, response) => {
     const uid = user(request);
     const id = bookId(request.data?.book);
@@ -306,7 +315,7 @@ export const bookPrintLink = onCall({ ...guard, secrets: [r2AccessKey, r2SecretK
 });
 
 /** Hands-free: what the maker just said into the mic, as words for the chat. */
-export const voiceHear = onCall({ ...guard, secrets: [aiKey], timeoutSeconds: 60 }, async request => {
+export const voiceHear = onCall({ ...guard, secrets: aiSecrets, timeoutSeconds: 60 }, async request => {
   const uid = user(request);
   const book = await owned(uid, bookId(request.data?.book));
   const mime = typeof request.data?.mime === 'string' ? request.data.mime.split(';')[0].trim() : '';
@@ -321,7 +330,7 @@ export const voiceHear = onCall({ ...guard, secrets: [aiKey], timeoutSeconds: 60
 });
 
 /** Hands-free: one of the character's replies, or the words of one spread, read aloud. The sound is sent as it is made, in base64 pieces of whole samples. */
-export const voiceSay = onCall<{ book?: unknown; message?: unknown; spread?: unknown }, Promise<{ audio: string }>, string>({ ...guard, secrets: [aiKey], timeoutSeconds: 120 }, async (request, response) => {
+export const voiceSay = onCall<{ book?: unknown; message?: unknown; spread?: unknown }, Promise<{ audio: string }>, string>({ ...guard, secrets: aiSecrets, timeoutSeconds: 120 }, async (request, response) => {
   const uid = user(request);
   const id = bookId(request.data?.book);
   const asked = request.data?.spread === undefined ? messagesOf(id).doc(bookId(request.data?.message)).get() : null;
@@ -366,7 +375,7 @@ export const bookDelete = onCall(guard, async request => {
 });
 
 export const picturePaint = onDocumentCreated(
-  { document: `${JOBS}/{job}`, secrets: [aiKey, r2AccessKey, r2SecretKey], memory: '1GiB', timeoutSeconds: 540, retry: true, concurrency: 2, maxInstances: 4 },
+  { document: `${JOBS}/{job}`, secrets: [...aiSecrets, r2AccessKey, r2SecretKey], memory: '1GiB', timeoutSeconds: 540, retry: true, concurrency: 2, maxInstances: 4 },
   event => paintJob(getFirestore(), event.params.job, imageModel(ai()), blobs()),
 );
 

@@ -9,26 +9,59 @@ Built for [c0mpiled-15: SanFransokyo #3](https://luma.com/tptokyo2026_c0mpiled15
 - `web/`: the site (Vite + React), with the landing page, sign-in, bookshelf, and the maker (chat beside the live book).
 - `backend/functions/`: Firebase Functions, with the story agent and its tools, the picture pipeline, print-ready PDFs, and limits.
 - `backend/functions/src/scenarios/`: ready-made books as data; `sample.ts` shows the format.
-- `backend/functions/src/ai/`: one interface per kind of model (chat, image, hearing, voice). `http.ts` talks to an AI gateway of your own, and `fake.ts` is a free stand-in.
+- `backend/functions/src/ai/`: one interface per kind of model (chat, image, hearing, voice), with adapters for OpenAI-style APIs (`compatible.ts`), Anthropic (`anthropic.ts`), your own gateway (`http.ts`) and free stand-ins (`fake.ts`).
 
 ## Run it locally
 
-Needs Node 22+, pnpm and Java (for the Firestore emulator; `brew install openjdk@21`).
+You need Node 22+, pnpm (`corepack enable`) and Java 21+ for the Firestore emulator (`brew install openjdk@21` on macOS). You don't need a Firebase or cloud account: everything runs on the local emulators.
 
 ```
 pnpm install
-cp backend/functions/.env.example backend/functions/.env.local
-cp backend/functions/.secret.example backend/functions/.secret.local
 pnpm dev
 ```
 
-Open http://127.0.0.1:5183 when the log says "All emulators ready", then use **Sign in locally** on the sign-in page. Books live only while the emulators run.
+Open http://127.0.0.1:5183 and press **Sign in locally** (テスト環境にログイン) on the sign-in page. Books live only while the emulators run.
 
-Out of the box every model is the free stand-in: the character echoes what you say, and pictures are placeholders.
+The first `pnpm dev` creates `backend/functions/.env.local` (models) and `backend/functions/.secret.local` (keys). Until you fill them in, every model is a free stand-in: the character echoes what you say and pictures are placeholders. Restart `pnpm dev` after changing either file.
 
-## Bring your own models
+## Add your own models and keys
 
-Set a provider to `gateway` and give its model id in `backend/functions/.env.local`. Put `AI_ENDPOINT` there and `AI_API_KEY` in `.secret.local`. The gateway receives the neutral request shapes in `src/ai/types.ts` as JSON:
+Each kind of model takes a provider and a model id in `.env.local`, plus a key in `.secret.local`:
+
+| Kind | Settings | Providers |
+|---|---|---|
+| Chat (the storyteller) | `CHAT_PROVIDER`, `CHAT_MODEL` | `compatible`, `anthropic`, `gateway`, `fake` |
+| Pictures | `IMAGE_PROVIDER`, `IMAGE_MODEL` | `compatible`, `gateway`, `fake` |
+| Hearing the mic | `HEAR_PROVIDER`, `HEAR_MODEL` | `compatible`, `gateway`, `fake` |
+| Reading aloud | `VOICE_PROVIDER`, `VOICE_MODEL`, `VOICE_NAME` | `compatible`, `gateway`, `fake` |
+
+- **`compatible`**: any provider with the common OpenAI-style REST API (`/chat/completions`, `/images/generations` and `/images/edits`, `/audio/transcriptions`, `/audio/speech`). Set `COMPATIBLE_BASE_URL` (ending in `/v1` or the provider's equivalent) and put `COMPATIBLE_API_KEY` in `.secret.local`. `COMPATIBLE_CHAT_OPTIONS` takes optional JSON that is merged into every chat request, for provider-specific fields.
+- **`anthropic`**: chat through Anthropic's Messages API. Put `ANTHROPIC_API_KEY` in `.secret.local`.
+- **`gateway`**: a service of your own (see below).
+- **`fake`**: the free stand-in.
+
+What the models must support:
+- The chat model must support **tool calling**, because the storyteller writes the book through tools. On `compatible`, the tools go through `/chat/completions`, and some models only accept them on other endpoints.
+- The image model must accept **reference images** (image edits), so the characters stay the same from page to page.
+- The voice model must return raw 16-bit PCM at 24 kHz.
+
+You can mix providers, for example chat on `anthropic` and pictures on `compatible`. Leave a kind on `fake` until you need it: pictures cost the most, and hands-free talking needs both hearing and voice.
+
+A minimal `.env.local` for chat and pictures:
+
+```
+CHAT_PROVIDER=compatible
+CHAT_MODEL=<a chat model with tool calling>
+IMAGE_PROVIDER=compatible
+IMAGE_MODEL=<an image model that accepts reference images>
+COMPATIBLE_BASE_URL=https://<your provider>/v1
+```
+
+And in `.secret.local`, replace `none` with your key: `COMPATIBLE_API_KEY=...`.
+
+### Your own gateway
+
+Set a provider to `gateway`, put `AI_ENDPOINT` in `.env.local` and `AI_API_KEY` in `.secret.local`. The gateway receives the neutral request shapes from `src/ai/types.ts` as JSON:
 
 | Path | Request | Response |
 |---|---|---|
@@ -37,9 +70,16 @@ Set a provider to `gateway` and give its model id in `backend/functions/.env.loc
 | `POST /hear` | `{ model, audio: base64, mime, lang }` | `{ text }` |
 | `POST /say` | `{ model, text, voice, manner }` | 16-bit mono PCM at 24 kHz, streamed |
 
-To call a vendor directly instead, add an adapter for one of the interfaces and list it in `src/ai/registry.ts`.
+To add another vendor, write an adapter for one of the interfaces in `src/ai/types.ts` and list it in `src/ai/registry.ts`.
 
-`IMAGE_PROVIDER=gateway pnpm --dir backend/functions exec tsx scripts/draw-samples.ts` redraws the style samples (delete the old ones first).
+### Style samples
+
+The style samples under `web/public/looks/` are placeholders. To draw real ones with your image model (delete the old files first):
+
+```
+cd backend/functions
+IMAGE_PROVIDER=compatible IMAGE_MODEL=<model> COMPATIBLE_BASE_URL=<url> COMPATIBLE_API_KEY=<key> pnpm exec tsx scripts/draw-samples.ts
+```
 
 ## Check
 
@@ -54,7 +94,7 @@ Set your Firebase project in `backend/.firebaserc` and your Pages project in `ba
 
 ```
 cd backend
-firebase functions:secrets:set AI_API_KEY --project dev
+firebase functions:secrets:set COMPATIBLE_API_KEY --project dev   # and any other key you use; set unused ones to none
 pnpm release:check                      # dry run
 pnpm release                            # functions, Firestore rules and indexes
 cd .. && pnpm --filter ehon-web build

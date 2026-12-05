@@ -12,6 +12,7 @@ const env = process.env;
 const images = imageModel({
   chatProvider: 'fake', chatModel: '', hearProvider: 'fake', hearModel: '', voiceProvider: 'fake', voiceModel: '',
   imageProvider: env.IMAGE_PROVIDER ?? 'fake', imageModel: env.IMAGE_MODEL ?? '',
+  compatible: { baseUrl: env.COMPATIBLE_BASE_URL ?? '', key: env.COMPATIBLE_API_KEY ?? '' }, anthropicKey: '',
   gateway: { endpoint: env.AI_ENDPOINT ?? '', key: env.AI_API_KEY ?? '' }, lenient: false,
 });
 const root = resolve(__dirname, '../../../web/public');
