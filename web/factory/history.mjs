@@ -15,7 +15,7 @@ export async function localHistory(store, archive) {
   return [...runs.values()];
 }
 
-export const evidenceFiles = ['assignment.json', 'events.jsonl', 'trace.jsonl', 'candidate.patch', 'tested.patch', 'review.txt', 'implementation.txt', 'assessment.txt'];
+export const evidenceFiles = ['assignment.json', 'events.jsonl', 'trace.jsonl', 'candidate.patch', 'tested.patch', 'review.txt', 'implementation.txt', 'assessment.txt', 'observation.txt'];
 export async function agentEvidence(store, run, agent) {
   const dir = join(store, 'agents', agent, run);
   try { return (await readdir(dir)).filter(name => evidenceFiles.includes(name)); }
@@ -31,7 +31,7 @@ export async function remoteHistory(store, repo, token) {
     const options = { headers: token ? { Authorization: 'Bearer ' + token } : {}, signal: AbortSignal.timeout(10000) };
     const api = await fetch('https://api.github.com/repos/' + repo + '/actions/runs?per_page=100&page=' + page, options);
     if (api.ok) return (await api.json()).workflow_runs.map(r => ({
-      id: 'gh-' + r.id, title: r.name + ' · ' + r.display_title, status: r.conclusion || r.status, url: r.html_url, at: r.created_at, sha: r.head_sha?.slice(0, 8),
+      id: 'gh-' + r.id, track: r.name + '/' + r.head_branch, title: r.name + ' · ' + r.display_title, status: r.conclusion || r.status, url: r.html_url, at: r.created_at, sha: r.head_sha?.slice(0, 8),
     }));
     const web = await fetch(path + '/actions?page=' + page, { signal: AbortSignal.timeout(10000) });
     if (!web.ok) throw Error('GitHub history unavailable (' + web.status + ')');
@@ -39,9 +39,9 @@ export async function remoteHistory(store, repo, token) {
     const data = JSON.parse(html.match(/data-target="react-app.embeddedData">([^<]+)<\/script>/)?.[1] || '{}').payload;
     const route = data?.allWorkflowRunsRoute ?? data?.workflowRunsRoute;
     const rows = route?.workflowRuns ?? route?.runs;
+    if (route && (page > route.totalPages || route.totalCount === 0)) return [];
     if (!Array.isArray(rows)) throw Error('GitHub history unavailable');
-    if (page > route.totalPages) return [];
-    return rows.map(r => ({ id: 'gh-' + r.id, title: r.workflowName + ' · ' + r.title, url: r.runUrl, status: (r.state.conclusion || r.state.status).replace(/^WORKFLOW_RUN_(STATUS|CONCLUSION)_/, '').toLowerCase(), at: r.createdAt.timestamp, sha: r.description?.linkText }));
+    return rows.map(r => ({ id: 'gh-' + r.id, track: r.workflowName + '/' + r.branch?.name, title: r.workflowName + ' · ' + r.title, url: r.runUrl, status: (r.state.conclusion || r.state.status).replace(/^WORKFLOW_RUN_(STATUS|CONCLUSION)_/, '').toLowerCase(), at: r.createdAt.timestamp, sha: r.description?.linkText }));
   };
   for (let page = 1; ; page++) {
     const rows = await fetchPage(page);

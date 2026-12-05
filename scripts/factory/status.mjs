@@ -19,7 +19,7 @@ if (args[0] === '--run' || selected) {
 } else {
   const all = [...runs.map(r => ({ ...r, at: r.events[0].at })), ...data.githubRuns].sort((a,b) => b.at.localeCompare(a.at));
   const seen = new Set();
-  const attention = all.filter(r => { const key = (r.url && r.id.startsWith('gh-') ? 'gh:' : '') + r.title; if (seen.has(key)) return false; seen.add(key); return /^(failed|failure|decision|release failed|interrupted|changes requested|action_required)$/.test(r.status); });
+  const attention = all.filter(r => { const key = r.track || r.title; if (seen.has(key)) return false; seen.add(key); return /^(failed|failure|decision|release failed|interrupted|changes requested|action_required)$/.test(r.status); });
   for (const [title, rows] of [['Needs attention', attention], ['Running now', all.filter(r => ['running','in_progress','queued','publishing','awaiting merge'].includes(r.status))], ['Latest runs', all.slice(0,10)]]) {
     console.log('\n' + title);
     if (!rows.length) console.log('None');

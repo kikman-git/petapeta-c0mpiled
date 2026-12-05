@@ -37,7 +37,12 @@ async function refreshGithub() {
   try {
     githubRuns = await remoteHistory(store, process.env.FACTORY_GITHUB_REPO || 'kikman-git/petapeta-c0mpiled', process.env.GH_TOKEN);
     historyWarning = undefined;
-  } catch (error) { historyWarning = error.message; }
+  } catch (error) {
+    historyWarning = error.message;
+    if (!githubRuns.length) {
+      try { githubRuns = JSON.parse(await readFile(join(store, 'github-history.json'), 'utf8')); } catch {}
+    }
+  }
   emit();
 }
 function snapshot() {
@@ -374,7 +379,7 @@ async function watchLocal() {
 }
 const server = await createServer({
   root: dirname(fileURLToPath(new URL('../index.html', import.meta.url))),
-  server: { host: '127.0.0.1', port: 5190, strictPort: true },
+  server: { host: '127.0.0.1', port: 5190, strictPort: true, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.factory-runs/**', '**/.secret*'] } },
   plugins: [
     {
       name: 'local-factory-monitor',
