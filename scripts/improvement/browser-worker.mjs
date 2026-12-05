@@ -14,9 +14,10 @@ const url = 'https://github.com/kikman-git/petapeta-c0mpiled';
 if (process.env.JAVA_HOME) process.env.PATH = join(process.env.JAVA_HOME, 'bin') + ':' + process.env.PATH;
 let activeTrace;
 const lock = join(store, 'browser-worker.lock');
-function command(cmd, args, cwd, input, allowFailure = false) {
+function command(cmd, args, cwd, input, allowFailure = false, screenPhase) {
   const started = Date.now();
   const env = { ...process.env };
+  if (screenPhase) Object.assign(env, {FACTORY_SCREEN_DIR:activeTrace, FACTORY_SCREEN_PHASE:screenPhase});
   if (cmd !== 'bash') {
     for (const key of Object.keys(env)) {
       if (/^(GH_TOKEN|GITHUB_TOKEN|CLOUDFLARE_|FACTORY_TESTER_UID|GOOGLE_APPLICATION_CREDENTIALS)/.test(key) || (cmd !== 'claude' && /^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN)$/.test(key))) delete env[key];
@@ -109,7 +110,7 @@ function cycle() {
     }
     prep(qaRoot);
     record(run, 'Reproduce', 'QA signs in on phone and desktop, opens the editor, changes the balance and reloads at zero.');
-    const qa = command('pnpm', ['factory:balance'], qaRoot, undefined, true);
+    const qa = command('pnpm', ['factory:balance'], qaRoot, undefined, true, 'before');
     if (qa.ok) { record(run, 'Result', 'Both synthetic accounts could see the correct balance throughout their journey.', 'passed'); return; }
     const marker = qa.output.match(/^FACTORY_UI_REGRESSION credit-balance.*$/m)?.[0];
     if (!marker) throw Error('Browser infrastructure failed before confirming a product defect. ' + qa.output.trim().slice(-420));
@@ -129,7 +130,7 @@ function cycle() {
       const receipt = [];
       try {
         for (const task of ['factory:balance', 'gate', 'build']) {
-          const checked = command('pnpm', [task], qaRoot);
+          const checked = command('pnpm', [task], qaRoot, undefined, false, task === 'factory:balance' ? 'after' : undefined);
           const evidence = checked.stdout.split('\n').filter(line => /Verified first sign-in|gate passed|built in|tests [0-9]+/.test(line)).slice(-4);
           receipt.push({ command: 'pnpm ' + task, exit: 0, evidence });
         }

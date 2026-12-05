@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -22,14 +24,25 @@ try {
     const subject = 'balance-' + width;
     const ja = locale === 'ja';
     const text = n => ja ? `のこり ${n} クレジット` : `${n} credits left`;
+    let step = 0;
+    const dir = process.env.FACTORY_SCREEN_DIR;
     const check = async n => {
+      const checkpoint = [width, locale, ++step, n].join('/');
+
       const label = page.getByRole('banner').getByText(text(n), { exact: true });
       try {
         await expect(label).toBeInViewport({ ratio: 0.99, timeout: 12000 });
         await expect(label).toBeVisible();
       } catch (error) {
         console.error('FACTORY_UI_REGRESSION credit-balance', { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: n });
+        if (dir && process.env.FACTORY_SCREEN_PHASE === 'before') {
+          await page.screenshot({path:join(dir, 'before.png')});
+          writeFileSync(join(dir, 'checkpoint.txt'), checkpoint);
+        }
         throw error;
+      }
+      if (dir && process.env.FACTORY_SCREEN_PHASE === 'after' && existsSync(join(dir, 'checkpoint.txt')) && readFileSync(join(dir, 'checkpoint.txt'), 'utf8') === checkpoint) {
+        await page.screenshot({path:join(dir, 'after.png')});
       }
     };
     await page.goto('http://127.0.0.1:5198/signin');
