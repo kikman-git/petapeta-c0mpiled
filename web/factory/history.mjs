@@ -15,7 +15,7 @@ export async function localHistory(store, archive) {
   return [...runs.values()];
 }
 
-export const evidenceFiles = ['assignment.json', 'events.jsonl', 'trace.jsonl', 'candidate.patch', 'tested.patch', 'review.txt', 'implementation.txt', 'assessment.txt', 'observation.txt'];
+export const evidenceFiles = ['assignment.json', 'events.jsonl', 'trace.jsonl', 'candidate.patch', 'tested.patch', 'review.txt', 'implementation.txt', 'assessment.txt', 'observation.txt', 'qa.json'];
 export async function agentEvidence(store, run, agent) {
   const dir = join(store, 'agents', agent, run);
   try { return (await readdir(dir)).filter(name => evidenceFiles.includes(name)); }
