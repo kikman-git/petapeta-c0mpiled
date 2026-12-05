@@ -196,7 +196,7 @@ async function repair(base = 'f7e850c', parentRunId) {
   try {
     await record(
       'Signal',
-      detected
+      parentRunId
         ? 'The local QA monitor detected the cover regression at ' + base.slice(0, 8)
         : 'Internal tester reported a haze behind the title and credit. Reproducing the pre-fix revision f7e850c.',
     );
