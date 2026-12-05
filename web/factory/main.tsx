@@ -36,33 +36,13 @@ const cases = [
     command: 'pnpm factory:demo',
   },
 ];
-const automation = [
-  [
-    'Monitor',
-    'Every hour, count recurring chat failures, illustration failures and drawings that take over a minute.',
-  ],
-  ['Triage', 'Inspect the relevant code. Continue only when the agent finds a defect it can reproduce.'],
-  [
-    'Implement',
-    'QA writes a failing regression test. A coding agent fixes the product while the test stays fixed.',
-  ],
-  [
-    'Verify',
-    'A reviewer checks the diff. A clean runner proves the test fails before the fix and passes with the full suite afterward.',
-  ],
-  [
-    'Open PR',
-    'The factory opens a pull request for the tested change.',
-  ],
-  ['PR review', 'The reviewer requests a merge, sends one correction back to coding and QA, or asks the owner for a decision. After release, monitoring checks production again.'],
-];
 const stages = ['Signal', 'Reproduce', 'Fix', 'Verify'];
 const [before, after] = recordings.map((record) =>
   record.results.filter((result) => result.case === 'keeps-its-instructions'),
 );
 function Factory() {
   const [selected, select] = useState(0);
-  const [role, setRole] = useState(0);
+  const demo = new URLSearchParams(location.search).get('view') === 'demo';
   const [step, setStep] = useState(0);
   const [fixed, setFixed] = useState(false);
   const incident = cases[selected];
@@ -76,26 +56,12 @@ function Factory() {
         <a href="../">
           ぺたぺた <span>PetaPeta</span>
         </a>
-        <span>Engineering / Software factory</span>
+        <nav aria-label="Dashboard views">
+          <a aria-current={!demo ? 'page' : undefined} href="./">Operations</a>
+          <a aria-current={demo ? 'page' : undefined} href="?view=demo">Demo cases</a>
+        </nav>
       </header>
-      <Live />
-      <section className="loop">
-        <div className="loophead">
-          <h2>Production improvement loop</h2>
-          <a href={repo + '/blob/feat/petapeta-software-factory/.github/workflows/improvement.yml'}>
-            Workflow ↗
-          </a>
-        </div>
-        <div className="roles">
-          {automation.map(([name], i) => (
-            <button key={name} aria-pressed={role === i} onClick={() => setRole(i)}>
-              {name} <span aria-hidden="true">{i === automation.length - 1 ? '↺' : '→'}</span>
-            </button>
-          ))}
-        </div>
-        <p aria-live="polite">{automation[role][1]}</p>
-      </section>
-      <div className="shell">
+      {demo ? <div className="shell">
         <aside>
           <h2>Case history</h2>
           {cases.map((item, i) => (
@@ -178,7 +144,7 @@ function Factory() {
             Run locally <code>{incident.command}</code>
           </p>
         </article>
-      </div>
+      </div> : <Live />}
     </>
   );
 }

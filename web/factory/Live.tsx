@@ -63,7 +63,6 @@ export function Live() {
   const [recent] = all;
   const run = sorted.find(r => r.id === selected) ?? sorted.find(r => working(r.status)) ?? sorted.find(r => r.events.some(e=>e.trigger?.agent && e.trigger.agent !== owner(e)?.id)) ?? sorted[0];
   const activeAgent = roster.find(a => a.id === agent);
-  const assignments = sorted.filter(r => r.events.some(e => owner(e)?.id === agent));
   const agentEvents = run.events.filter(e => owner(e)?.id === agent);
   const agentLast = agentEvents.at(-1);
   const agentIndex = agentLast ? run.events.lastIndexOf(agentLast) : -1;
@@ -78,6 +77,9 @@ export function Live() {
   });
   const active = live ? sorted.filter(item => ['running', 'publishing'].includes(item.status)) : [];
   const checks = live && state?.githubChecked && !state.historyWarning ? remotes.filter(item => working(item.status)) : [];
+  function matchesQuery(item: {title: string; status: string}) {
+    return (item.title + ' ' + item.status).toLowerCase().includes(query.toLowerCase());
+  }
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
     else { setSelected(item.id); selectAgent(''); }
@@ -95,9 +97,6 @@ export function Live() {
         {attention.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{item.status} ↗</small></button>)}</section>
       <section><h2>Running now <em>{active.length}</em></h2>{!active.length && <p>{live ? 'No active local agents.' : 'Live activity unavailable.'}</p>}
         {active.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{'events' in item ? owner(item.events.at(-1))?.name : 'GitHub'} · {item.status}</small></button>)}</section>
-      <section><h2>GitHub checks</h2><small>{live && state?.githubChecked && !state.historyWarning ? 'Checked ' + new Date(state.githubChecked).toLocaleTimeString() + ' · refreshes every minute' : 'Current GitHub status unavailable'}</small>
-        {checks.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title.split(' · ')[0]}</b><small>{item.track?.split('/').at(-1)} · {item.status.replaceAll('_',' ')} ↗</small></button>)}
-        {live && state?.githubChecked && !state.historyWarning && !checks.length && <p>No pending checks.</p>}</section>
     </div>
     {sorted.filter(r => r.status === 'deployed').slice(0,1).map(r => <section className="last-release" key={r.id}><div><small>Latest verified production change</small><strong>{r.title}</strong><p>{r.events[0].message}</p></div><button onClick={() => go(r)}>Why this changed →</button></section>)}
     <section className="agent-network" aria-label="Agent handoff map">
@@ -110,9 +109,6 @@ export function Live() {
     {activeAgent && <section className="agent-work" aria-label={activeAgent.name+' workspace'}><div className="map-head"><div><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p></div>
       <button onClick={()=>selectAgent('')} aria-label="Close agent workspace">Close</button></div>
       <h4>Current activity</h4>{!live ? <p>Connection offline. Showing the last received events.</p> : !agentTasks.length ? <p>Idle · no active assignment recorded.</p> : agentTasks.map(r=><p key={r.id}><b>{r.title}</b> · {r.status}<br/>{r.events.at(-1)?.message} {r.id !== run.id && <button onClick={()=>setSelected(r.id)}>Inspect active assignment</button>}</p>)}
-      <h4>Selected run</h4><p>{run.title}</p>
-      <select aria-label="Agent assignment" value={agentEvents.length ? run.id : ''} onChange={e => setSelected(e.target.value)}>
-        {!agentEvents.length && <option value="">No assignment in this run</option>}{assignments.map(r => <option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select>
       {agentLast ? <>
         <ol className="agent-timeline">{agentEvents.map((e,i)=><li key={i}><small>{new Date(e.at).toLocaleTimeString()} · {e.stage}</small>
           {e.trigger?.agent && e.trigger.agent!==agent && <strong>From {roster.find(a=>a.id===e.trigger?.agent)?.name}</strong>}<p>{e.message}</p></li>)}</ol>
@@ -122,10 +118,14 @@ export function Live() {
       </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
     <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
-      {state?.historyWarning && <small>GitHub sync · {state.historyWarning}</small>}
-      <div className="run-list">{all.filter(item => (item.title + ' ' + item.status).toLowerCase().includes(query.toLowerCase())).map(item =>
+      <div className="run-list">{sorted.filter(matchesQuery).map(item =>
         <button key={item.id} aria-pressed={item.id === run.id} onClick={() => go(item)}>
-          <strong>{item.title}{item.id.startsWith('gh-') ? ' ↗' : ''}</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div></section>
+          <strong>{item.title}</strong><small>{stamp(item.events[0].at)} · {item.status}</small></button>)}</div>
+      <details className="github-history"><summary>GitHub checks · {live && state?.githubChecked && !state.historyWarning ? checks.length + ' pending · checked ' + new Date(state.githubChecked).toLocaleTimeString() : 'Current status unavailable'}</summary>
+        {state?.historyWarning && <small>{state.historyWarning}</small>}
+        <div className="run-list">{all.filter(item => 'url' in item && item.id.startsWith('gh-')).filter(matchesQuery).map(item =>
+          <button key={item.id} onClick={() => go(item)}><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
+      </details></section>
       <section className="run-detail"><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
         <ol className="trace-list">{run.events.map((event,i) => <li key={i}><small>{stamp(event.at)} · {owner(event)?.name ?? 'Factory'}</small><strong>{event.stage}</strong>
           {event.trigger && <small>From {roster.find(a => a.id === event.trigger?.agent)?.name ?? 'Factory'} · {event.trigger.stage}</small>}
@@ -134,6 +134,6 @@ export function Live() {
         {run.url && <a href={run.url}>View source ↗</a>}</section></div>
     {state?.tester && <details className="agent-work"><summary>Tester feedback · {new Date(state.tester.checked).toLocaleString()}</summary>
       {state.tester.topics.map(t => <p key={t.topic}><b>{t.topic} · {t.count}</b> {t.proposal}</p>)}</details>}
-    <button className="next" onClick={start} disabled={!live}>Replay the cover repair</button> {message}
+    <button className="next" onClick={start} disabled={!live}>Start cover repair run</button> {message}
   </section>;
 }
