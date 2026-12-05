@@ -17,6 +17,7 @@
     "factory:demo": "pnpm --filter ehon-functions exec tsx evals/incident-demo.mts",
     "factory:cover": "pnpm --filter ehon-functions exec tsx --test --test-name-pattern=front-cover test/print.test.ts",
     "factory:redraw": "pnpm --filter ehon-functions exec tsx evals/factory-demo.mts",
-    "eval": "pnpm --filter ehon-functions eval"
+    "eval": "pnpm --filter ehon-functions eval",
+    "factory:balance": "pnpm --dir backend/functions build && pnpm --dir backend exec firebase emulators:exec --project demo-ehon --only auth,firestore,functions \"node ../web/qa/balance.mjs\""
   }
 }

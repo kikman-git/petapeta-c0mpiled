@@ -37,6 +37,23 @@ export function watchBooks(uid: string, next: (books: Book[]) => void, fail: (er
   return onSnapshot(query(collection(firebase().db, BOOKS), where('ownerId', '==', uid)),
     snapshot => next(snapshot.docs.map(row => filled(row.data(), row.id)).sort((a, b) => b.updatedAt - a.updatedAt)), fail);
 }
+export function watchCredits(uid: string, show: (credits: number) => void, fail: () => void) {
+  let active = true;
+  let revision = 0;
+  const stop = onSnapshot(doc(firebase().db, 'limits', uid), { includeMetadataChanges: true }, snapshot => {
+    const version = ++revision;
+    const credits = snapshot.get('credits');
+    if (typeof credits === 'number') {
+      show(credits);
+    } else if (!snapshot.metadata.fromCache) {
+      void call<{ credits: number }>('walletBalance', { device: deviceId() }).then(wallet => {
+        if (active && version === revision) show(wallet.credits);
+      }).catch(() => { if (active && version === revision) fail(); });
+    }
+  }, () => { ++revision; if (active) fail(); });
+  return () => { active = false; stop(); };
+}
+
 export function watchBook(id: string, next: (book: Book | null) => void, fail: (error: Error) => void) {
   return onSnapshot(doc(firebase().db, BOOKS, id), snapshot => next(snapshot.exists() ? filled(snapshot.data(), snapshot.id) : null), fail);
 }
@@ -100,8 +117,18 @@ export async function* speak(book: string, what: { message: string } | { spread:
 }
 
 export interface Said { book: string; text: string; pick?: string; focus?: string | null; region?: Point[]; talk?: boolean }
+function deviceId(): string {
+  const key = 'petapeta.device';
+  try {
+    const known = localStorage.getItem(key);
+    if (known) return known;
+    const made = crypto.randomUUID();
+    localStorage.setItem(key, made);
+    return made;
+  } catch { return ''; }
+}
 export async function say(input: Said, onChunk: (chunk: ChatChunk) => void): Promise<void> {
-  const { stream, data } = await httpsCallable<Said, { ok: true }, ChatChunk>(firebase().functions, 'bookChat', { timeout: 300_000 }).stream(input);
+  const { stream, data } = await httpsCallable<Said & { device: string }, { ok: true }, ChatChunk>(firebase().functions, 'bookChat', { timeout: 300_000 }).stream({ ...input, device: deviceId() });
   for await (const chunk of stream) onChunk(chunk);
   await data;
 }

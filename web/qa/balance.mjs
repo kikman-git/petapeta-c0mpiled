@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { chromium, expect } from '@playwright/test';
+import { createServer } from 'vite';
+
+const project = process.env.GCLOUD_PROJECT;
+assert.match(project ?? '', /^demo-/);
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8180');
+const require = createRequire(new URL('../../backend/functions/package.json', import.meta.url));
+require('firebase-admin/app').initializeApp({ projectId: project });
+const db = require('firebase-admin/firestore').getFirestore();
+const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { host: '127.0.0.1', port: 5198, strictPort: true } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch();
+  for (const [width, locale] of [[390, 'ja'], [1280, 'en']]) {
+    const context = await browser.newContext({ viewport: { width, height: 820 }, locale });
+    await context.addInitScript(lang => localStorage.setItem('ehon-landing-language', lang), locale);
+    const page = await context.newPage();
+    const subject = 'balance-' + width;
+    const ja = locale === 'ja';
+    const text = n => ja ? `のこり ${n} クレジット` : `${n} credits left`;
+    const check = async n => {
+      const label = page.getByRole('banner').getByText(text(n), { exact: true });
+      try {
+        await expect(label).toBeInViewport({ ratio: 0.99, timeout: 12000 });
+        await expect(label).toBeVisible();
+      } catch (error) {
+        console.error('FACTORY_UI_REGRESSION credit-balance', { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: n });
+        throw error;
+      }
+    };
+    await page.goto('http://127.0.0.1:5198/signin');
+    await page.getByLabel(ja ? 'テスト用アカウント' : 'Test account').fill(subject);
+    await page.getByRole('button', { name: ja ? 'テスト環境にログイン' : 'Sign in locally' }).click();
+    await page.getByRole('heading', { name: ja ? 'わたしの本棚' : 'My bookshelf' }).waitFor();
+    await check(100);
+    const records = await require('firebase-admin/auth').getAuth().getUserByEmail(subject + '@example.invalid');
+    const wallet = db.doc('limits/' + records.uid);
+    assert.equal((await wallet.get()).get('credits'), 100);
+    await wallet.update({ credits: 37 });
+    await check(37);
+    await page.getByRole('button', { name: ja ? '自分のアイデアからつくる' : 'Start with my own idea' }).click();
+    await page.waitForURL(/#\/b\//);
+    await check(37);
+    await wallet.update({ credits: 0 });
+    await check(0);
+    await page.reload();
+    await check(0);
+    await context.close();
+  }
+  console.log('Verified first sign-in, balance changes, editor and zero after refresh in Japanese and English.');
+} finally {
+  await browser?.close();
+  await server.close();
+}

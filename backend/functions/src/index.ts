@@ -12,7 +12,7 @@ import { chatModel, hearingModel, imageModel, voiceModel, type AiConfig } from '
 import { ModelError, type Message } from './ai/types';
 import { LocalBlobs, PDF_KEY, R2Blobs, storePdf, type BlobStore } from './blobs';
 import type { Book, ChatChunk, ChatMessage, Lang, Point } from './book';
-import { countTurn, countVoice, type Limits } from './limits';
+import { countTurn, countVoice, openWallet, type Limits } from './limits';
 import { randomUUID } from 'node:crypto';
 import { blankSpreads, scenarios } from './scenarios';
 import { bookFonts, fontOf, isBookFont } from './fonts';
@@ -44,6 +44,9 @@ const aiKey = defineSecret('AI_API_KEY');
 const turnsPerHour = defineInt('LIMIT_TURNS_PER_HOUR', { default: 120 });
 const picturesPerDay = defineInt('LIMIT_PICTURES_PER_DAY', { default: 90 });
 const voicePerHour = defineInt('LIMIT_VOICE_PER_HOUR', { default: 600 });
+const creditsStart = defineInt('CREDITS_START', { default: 100 });
+const creditsPerPicture = defineInt('CREDITS_PER_PICTURE', { default: 4 });
+const picturesTotalPerDay = defineInt('LIMIT_PICTURES_TOTAL_PER_DAY', { default: 600 });
 const r2Endpoint = defineString('R2_ENDPOINT', { default: '' });
 const r2Bucket = defineString('R2_BUCKET', { default: '' });
 const aiSecrets = [compatibleKey, anthropicKey, aiKey];
@@ -68,7 +71,7 @@ const ai = (): AiConfig => ({
   compatible: { baseUrl: compatibleBaseUrl.value(), key: keyOf(compatibleKey), chatOptions: jsonOf(compatibleChatOptions.value()) }, anthropicKey: keyOf(anthropicKey),
   gateway: { endpoint: aiEndpoint.value(), key: keyOf(aiKey) }, lenient: emulated,
 });
-const limits = (): Limits => ({ turnsPerHour: turnsPerHour.value(), picturesPerDay: picturesPerDay.value() });
+const limits = (): Limits => ({ turnsPerHour: turnsPerHour.value(), picturesPerDay: picturesPerDay.value(), creditsStart: creditsStart.value(), creditsPerPicture: creditsPerPicture.value(), picturesTotalPerDay: picturesTotalPerDay.value() });
 const localBlobs = () => new LocalBlobs(resolve(__dirname, '..', '.blobs'));
 function blobs(): BlobStore {
   if (r2Endpoint.value()) return new R2Blobs(r2Bucket.value(), r2Endpoint.value(), r2AccessKey.value(), r2SecretKey.value());
@@ -91,6 +94,12 @@ async function owned(uid: string, id: string): Promise<Book> {
   return { ...snapshot.data(), id } as Book;
 }
 const messagesOf = (id: string) => getFirestore().collection(`${BOOKS}/${id}/messages`);
+
+export const walletBalance = onCall(guard, async request => {
+  const uid = user(request);
+  const credits = await openWallet(getFirestore(), uid, request.data?.device, limits());
+  return { credits };
+});
 
 export const bookCreate = onCall(guard, async request => {
   const uid = user(request);
@@ -129,7 +138,7 @@ export const bookCreate = onCall(guard, async request => {
   return { id: ref.id };
 });
 
-interface ChatInput { book?: unknown; text?: unknown; pick?: unknown; focus?: unknown; region?: unknown; talk?: unknown }
+interface ChatInput { device?: unknown; book?: unknown; text?: unknown; pick?: unknown; focus?: unknown; region?: unknown; talk?: unknown }
 
 export const bookChat = onCall<ChatInput, Promise<{ ok: true }>, ChatChunk>(
   { ...guard, secrets: [...aiSecrets, r2AccessKey, r2SecretKey], memory: '1GiB', timeoutSeconds: 300 },
@@ -143,6 +152,7 @@ export const bookChat = onCall<ChatInput, Promise<{ ok: true }>, ChatChunk>(
     let book = await owned(uid, id);
     const opened = book;
     const talk = request.data?.talk === true;
+    await openWallet(db, uid, request.data?.device, limits());
     await countTurn(db, uid, limits());
     const asked = messagesOf(id).doc();
     await db.runTransaction(async tx => {

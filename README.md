@@ -8,12 +8,13 @@ Tell Peta a story idea and watch a picture book take shape beside the conversati
 
 PetaPeta addresses YC’s **$15/hour Experts** challenge. A gift-shop assistant could interview a customer about a family memory and turn it into a personalized picture book. The assistant directs the story, characters and revisions in everyday language. Peta handles writing, illustration and print layout. [YC request](https://www.ycombinator.com/rfs#the-15-an-hour-expert) · [Hackathon brief](https://luma.com/tptokyo2026_c0mpiled15)
 
-The **software factory** improves PetaPeta itself. Here are two changes you can inspect from start to finish.
+The **software factory** improves PetaPeta itself. These incidents show which checks the factory runs.
 
 | What went wrong | How we knew the fix worked |
 | --- | --- |
 | A tester spotted a cloudy patch behind the author’s name. The web reader and PDF exporter both painted over the illustration. | QA used the same drawing on a cover and an inside page. The original exporter produced different image bytes. After the fix, the images matched and the lettering remained editable. [Compare the covers](docs/specs/002-cover-lettering.md) |
 | During a live evaluation, Peta answered a reader by listing internal tools such as `write_spread`. | The original run passed 4 of 5 cases. After a prompt change, the team ran each case three times. All 15 passed. [Read Peta’s actual replies](backend/functions/evals/recordings/tool-disclosure.json) |
+| A signed-in maker could open the bookshelf without seeing their remaining credits. | A real browser checks the numeric balance on a Japanese phone viewport and an English desktop viewport, watches it change on the shelf and in the editor, then reloads at zero. [Browser regression](web/qa/balance.mjs) |
 
 ### Watch the cover repair
 
@@ -56,7 +57,17 @@ flowchart TD
 
 The factory opens the PR. Its reviewer can request a correction, send a product decision to the owner, or request a squash merge of the tested commit. A failed check blocks publication. A second request for corrections leaves the PR open. GitHub’s required approvals still apply. The dashboard shows GitHub job status when a workflow run is available. [Production workflow](.github/workflows/improvement.yml) · [PR reviewer](.github/workflows/factory-review.yml)
 
-The public hackathon repository uses pull requests for fixes. For the original product repository, maintainers push fixes directly to `master`. Merging a hackathon PR updates the public repository only.
+### When the UI hides a balance
+
+The signed-in browser check runs on pushes, pull requests and an hourly schedule. It starts Chromium and the Firebase emulators with fresh accounts. A missing number records the screen, viewport and expected value. A runner setup failure stops the check separately. Run it locally with Java 21, Chromium installed through `pnpm --dir web exec playwright install chromium`, and the emulator secrets set up as described below.
+
+```sh
+pnpm factory:balance
+```
+
+On the default branch, a reproduced balance defect triggers an Opus repair. A clean runner applies the proposed patch, repeats the browser check and runs the full gate and build. The factory opens a public PR and sends the tested commit to an independent Opus reviewer. Hosted repair and review use the repository secret `ANTHROPIC_API_KEY`. Changes outside the balance UI stay open for investigation. [Browser QA and repair runs](https://github.com/kikman-git/petapeta-c0mpiled/actions/workflows/browser-qa.yml)
+
+For a merged factory balance repair, the original repository imports the PR patch, runs its own browser and build checks and pushes the verified change directly to `master`. Production releases use the original repository’s web configuration. The public repository holds the review history.
 
 ### When a successful chat leaves the book unchanged
 

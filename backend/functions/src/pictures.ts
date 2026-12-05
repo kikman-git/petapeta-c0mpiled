@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { ModelError, type ImageModel } from './ai/types';
 import { masterKey, REF, storePicture, type BlobStore } from './blobs';
 import { BACK, COVER, LOOK_TARGETS, pageRatio, phrases, SHEET, shapeFor, unitScale, visibleOf, type Book, type Corner, type Format, type Point, type Shape } from './book';
-import { countPictures, type Limits } from './limits';
+import { countPictures, refundPictures, type Limits } from './limits';
 import { lookOf } from './looks';
 import { drawn } from './persona';
 import { castText, fill, scenarios, slotsOf } from './scenarios';
@@ -308,12 +308,13 @@ export async function settle(db: Firestore, jobId: string, job: Job, result: str
   let release: PictureRequest[] = [];
   await db.runTransaction(async tx => {
     const jobRef = db.doc(`${JOBS}/${jobId}`);
-    const [current, snapshot] = await Promise.all([tx.get(jobRef), tx.get(bookRef)]);
+    const [current, snapshot, refund] = await Promise.all([tx.get(jobRef), tx.get(bookRef), refundPictures(tx, db, job.uid)]);
     if (current.get('status') !== 'working') return;
     tx.update(jobRef, { status: failure ? 'failed' : 'done', prompt: FieldValue.delete() });
     if (!snapshot.exists || snapshot.get(`pending.${job.target}`) !== jobId) return;
     const book = snapshot.data() as Book;
     const patch: Record<string, unknown> = { [`pending.${job.target}`]: FieldValue.delete(), [`drawing.${job.target}`]: FieldValue.delete(), updatedAt: Date.now() };
+    let failed = failure ? 1 : 0;
     if (failure) patch[`errors.${job.target}`] = failure;
     else {
       patch[`pictures.${job.target}`] = result;
@@ -322,10 +323,11 @@ export async function settle(db: Firestore, jobId: string, job: Job, result: str
     if (job.kind === 'sheet' && book.drawAll) {
       const waiting = [...book.order, COVER, BACK].filter(id => book.pending?.[id] === QUEUED);
       patch.drawAll = false;
-      if (failure) for (const id of waiting) { patch[`pending.${id}`] = FieldValue.delete(); patch[`errors.${id}`] = failure; }
+      if (failure) for (const id of waiting) { patch[`pending.${id}`] = FieldValue.delete(); patch[`errors.${id}`] = failure; failed++; }
       else release = waiting.map(target => ({ target, kind: target === COVER ? 'cover' as const : target === BACK ? 'back' as const : 'page' as const }));
     }
     tx.update(bookRef, patch);
+    refund(failed);
     const line = book.talk ? finishedLine(book, job, !!failure, release.length > 0) : null;
     if (line) tx.set(bookRef.collection('messages').doc(), { ownerId: job.uid, role: 'assistant', at: Date.now(), ...line });
   });

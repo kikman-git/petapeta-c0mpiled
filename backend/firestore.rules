@@ -11,5 +11,8 @@ service cloud.firestore {
       allow read: if isOwner(resource.data);
       match /messages/{message} { allow read: if isOwner(resource.data); }
     }
+    match /limits/{uid} {
+      allow get: if realUser() && request.auth.uid == uid;
+    }
   }
 }
