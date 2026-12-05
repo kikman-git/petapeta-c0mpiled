@@ -500,3 +500,6 @@ header nav a[aria-current="page"] { border-bottom: 2px solid currentColor; }
 .monitor-history { margin-top: 1rem; }
 .monitor-history summary { cursor: pointer; }
 .trace-list button { display: inline-block; margin: .25rem 0; }
+.loop-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1rem 0; border-bottom: 1px solid #cbd4c4; }
+.loop-tabs button { background: transparent; border: 0; border-radius: 0; padding: .5rem .6rem; }
+.loop-tabs button[aria-selected="true"] { color: #24492f; box-shadow: inset 0 -3px #366c47; font-weight: 700; }
