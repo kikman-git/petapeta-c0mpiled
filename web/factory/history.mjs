@@ -43,13 +43,18 @@ export async function remoteHistory(store, repo, token) {
     if (!Array.isArray(rows)) throw Error('GitHub history unavailable');
     return rows.map(r => ({ id: 'gh-' + r.id, track: r.workflowName + '/' + r.branch?.name, title: r.workflowName + ' · ' + r.title, url: r.runUrl, status: (r.state.conclusion || r.state.status).replace(/^WORKFLOW_RUN_(STATUS|CONCLUSION)_/, '').toLowerCase(), at: r.createdAt.timestamp, sha: r.description?.linkText }));
   };
+  const outstanding = new Set([...recent.values()].filter(r => ['queued', 'in_progress', 'pending', 'waiting', 'requested'].includes(r.status)).map(r => r.id));
   for (let page = 1; ; page++) {
     const rows = await fetchPage(page);
     if (!rows.length) break;
     const familiar = rows.every(r => recent.get(r.id)?.status === r.status);
-    for (const r of rows) recent.set(r.id, r);
-    if (familiar) break;
+    for (const r of rows) {
+      recent.set(r.id, r);
+      outstanding.delete(r.id);
+    }
+    if (familiar && !outstanding.size) break;
   }
+  for (const id of outstanding) recent.get(id).status = 'unavailable';
   const rows = [...recent.values()];
   await writeFile(cache + '.tmp', JSON.stringify(rows));
   await rename(cache + '.tmp', cache);

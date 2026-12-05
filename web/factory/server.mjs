@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const store = join(root, '.factory-runs');
@@ -16,6 +17,7 @@ const listeners = new Set();
 let local = [];
 let githubRuns = [];
 let historyWarning;
+let githubChecked;
 let syncing = false;
 const sessionStarted = Date.now();
 async function refreshLocal() {
@@ -36,6 +38,7 @@ async function refreshLocal() {
 async function refreshGithub() {
   try {
     githubRuns = await remoteHistory(store, process.env.FACTORY_GITHUB_REPO || 'kikman-git/petapeta-c0mpiled', process.env.GH_TOKEN);
+    githubChecked = new Date().toISOString();
     historyWarning = undefined;
   } catch (error) {
     historyWarning = error.message;
@@ -46,7 +49,7 @@ async function refreshGithub() {
   emit();
 }
 function snapshot() {
-  return { sessions: local.slice().sort((a,b) => a.id.localeCompare(b.id)), production, monitor, tester, agents: roster, githubRuns, historyWarning };
+  return { sessions: local.slice().sort((a,b) => a.id.localeCompare(b.id)), production, monitor, tester, agents: roster, githubRuns, githubChecked, historyWarning };
 }
 let production = { status: 'Checking workflow', jobs: [] };
 let monitor = { status: 'Checking current revision' };
@@ -378,13 +381,19 @@ async function watchLocal() {
   }
 }
 const server = await createServer({
+  configFile: false,
   root: dirname(fileURLToPath(new URL('../index.html', import.meta.url))),
   server: { host: '127.0.0.1', port: 5190, strictPort: true, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.factory-runs/**', '**/.secret*'] } },
   plugins: [
+    react(),
     {
       name: 'local-factory-monitor',
       configureServer(vite) {
         vite.middlewares.use(async (req, res, next) => {
+          if (req.url?.split('?')[0] === '/') {
+            res.writeHead(302, { Location: '/factory/' + req.url.slice(1) }).end();
+            return;
+          }
           if (!req.url?.startsWith('/api/factory/')) return next();
           if (!['127.0.0.1:5190', 'localhost:5190'].includes(req.headers.host)) {
             res.writeHead(403).end();
