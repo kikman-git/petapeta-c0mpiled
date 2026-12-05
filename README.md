@@ -4,7 +4,7 @@ PetaPeta turns a conversation into a print-ready picture book. Tell Peta who the
 
 [![Cover of きみへの言葉を探して, showing a panda astronaut carrying a red flower](docs/panda-love-letter.jpg)](docs/panda-love-letter.jpg)
 
-*きみへの言葉を探して · Searching for Words for You. A panda travels to Mercury looking for the words to tell a rabbit he loves her.*
+*きみへの言葉を探して · Searching for Words for You. A panda travels to Mercury looking for the words to tell a rabbit he loves her. The maker left the last page blank to finish the letter by hand.*
 
 ## What we built for c0mpiled-15
 
