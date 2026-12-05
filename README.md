@@ -34,7 +34,7 @@ We added an assertion that measures the rendered wordmark. The factory then repl
 
 ## Open the factory locally
 
-From the repository root, use Node 22.12+ and pnpm. The recorded loop includes the screenshots, patch and agent logs. Viewing it requires no model key or Firebase account.
+From the repository root, use Node 22.12+ and pnpm. The recorded loop includes the screenshots, patch and agent logs. Viewing it requires no model key or Firebase account. To connect real models or run a fresh repair, see [Local environment](#local-environment) below.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -51,5 +51,31 @@ pnpm factory:dashboard
 | `pnpm gate` | Check types, run regression tests and scan tracked files for credentials. |
 | `pnpm factory:demo` | Replay the recorded storyteller mistake that exposed internal tool names. |
 | `pnpm factory:worker --replay-wordmark` | Run a fresh repair in an isolated checkout. Uses local Claude Code, Java and Chromium. |
+
+### Local environment
+
+**For the recorded factory demo**, run `pnpm factory:dashboard` with the defaults. **For the book app**, run `pnpm dev` in a second terminal and choose **Sign in locally**. The first launch creates the two backend files below and uses stand-in models. The web app already points to the local emulators.
+
+To generate a book with a real storyteller and illustrator, edit these files and restart `pnpm dev`. This example uses one provider that supports both chat tool calls and reference-image edits.
+
+**`backend/functions/.env.local`** — replace the URL and model IDs with your provider’s values.
+
+```dotenv
+COMPATIBLE_BASE_URL=https://your-provider.example/v1
+CHAT_PROVIDER=compatible
+CHAT_MODEL=your-tool-calling-model
+IMAGE_PROVIDER=compatible
+IMAGE_MODEL=your-image-edit-model
+```
+
+**`backend/functions/.secret.local`** — set the matching provider key.
+
+```dotenv
+COMPATIBLE_API_KEY=your-provider-key
+```
+
+**For a fresh factory repair**, sign in to the local Claude Code CLI and install the QA browser with `pnpm --dir web exec playwright install chromium`. The dashboard and worker also read the optional, git-ignored `.factory-runs/factory.env`. Set `JAVA_HOME` there if the worker needs your JDK 21 path. Set `FACTORY_ORIGINAL_REPO` only when connecting the automatic browser worker to a production release checkout.
+
+**For enrolled tester monitoring**, export `FACTORY_LOG_PROJECT` and `FACTORY_TESTER_UID` in the terminal running `pnpm factory:tester`. This command uses a Firebase CLI session with read access to that tester’s books. [Monitor setup](scripts/improvement/README.md#internal-tester-monitor)
 
 Local Claude Code uses Opus for diagnosis, implementation and review. Browser tests, screenshot capture and release checks run as scripts. The product’s storyteller and illustrator use separately configured models. [Product setup and deployment](docs/setup.md) · [Factory operation and agent models](docs/factory.md) · [Production monitoring and PR automation](scripts/improvement/README.md)
