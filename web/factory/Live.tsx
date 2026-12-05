@@ -5,7 +5,7 @@ import coverRun from '../../docs/factory-runs/run-2026-12-05T07-23-21-125Z.json'
 import archivedPatch from '../../docs/factory-runs/2026-12-05T07-23-21-125Z.patch?url';
 
 interface Remote { track?: string; id: string; title: string; status: string; at: string; url: string }
-interface Snapshot { sessions: Run[]; githubRuns: Remote[]; historyWarning?: string; tester?: { checked: number; topics: { topic: string; count: number; proposal?: string }[] } }
+interface Snapshot { sessions: Run[]; githubRuns: Remote[]; githubChecked?: string; historyWarning?: string; tester?: { checked: number; topics: { topic: string; count: number; proposal?: string }[] } }
 const stamp = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const needsAttention = (s: string) => ['failed', 'failure', 'decision', 'release failed', 'interrupted', 'changes requested', 'action_required'].includes(s);
 const working = (s: string) => ['running', 'in_progress', 'queued', 'publishing', 'awaiting merge'].includes(s);
@@ -76,7 +76,8 @@ export function Live() {
     latest.add(key);
     return needsAttention(item.status);
   });
-  const active = all.filter(item => working(item.status));
+  const active = live ? sorted.filter(item => inFlight(item.status)) : [];
+  const checks = live && state?.githubChecked && !state.historyWarning ? remotes.filter(item => working(item.status)) : [];
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
     else { setSelected(item.id); selectAgent(''); }
@@ -92,8 +93,11 @@ export function Live() {
     <div className="ops-overview">
       <section><h2>Needs attention <em>{attention.length}</em></h2>{!attention.length && <p>{live ? 'No open decisions or failed checks.' : 'Connect to see open decisions.'}</p>}
         {attention.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{item.status} ↗</small></button>)}</section>
-      <section><h2>Running now <em>{active.length}</em></h2>{!active.length && <p>{live ? 'No active runs.' : 'Live activity unavailable.'}</p>}
+      <section><h2>Running now <em>{active.length}</em></h2>{!active.length && <p>{live ? 'No active local agents.' : 'Live activity unavailable.'}</p>}
         {active.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{'events' in item ? owner(item.events.at(-1))?.name : 'GitHub'} · {item.status}</small></button>)}</section>
+      <section><h2>GitHub checks</h2><small>{live && state?.githubChecked && !state.historyWarning ? 'Checked ' + new Date(state.githubChecked).toLocaleTimeString() + ' · refreshes every minute' : 'Current GitHub status unavailable'}</small>
+        {checks.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title.split(' · ')[0]}</b><small>{item.track?.split('/').at(-1)} · {item.status.replaceAll('_',' ')} ↗</small></button>)}
+        {live && state?.githubChecked && !state.historyWarning && !checks.length && <p>No pending checks.</p>}</section>
     </div>
     {sorted.filter(r => r.status === 'deployed').slice(0,1).map(r => <section className="last-release" key={r.id}><div><small>Latest verified production change</small><strong>{r.title}</strong><p>{r.events[0].message}</p></div><button onClick={() => go(r)}>Why this changed →</button></section>)}
     <section className="agent-network" aria-label="Agent handoff map">

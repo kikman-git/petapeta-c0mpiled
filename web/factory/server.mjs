@@ -16,6 +16,7 @@ const listeners = new Set();
 let local = [];
 let githubRuns = [];
 let historyWarning;
+let githubChecked;
 let syncing = false;
 const sessionStarted = Date.now();
 async function refreshLocal() {
@@ -36,6 +37,7 @@ async function refreshLocal() {
 async function refreshGithub() {
   try {
     githubRuns = await remoteHistory(store, process.env.FACTORY_GITHUB_REPO || 'kikman-git/petapeta-c0mpiled', process.env.GH_TOKEN);
+    githubChecked = new Date().toISOString();
     historyWarning = undefined;
   } catch (error) {
     historyWarning = error.message;
@@ -46,7 +48,7 @@ async function refreshGithub() {
   emit();
 }
 function snapshot() {
-  return { sessions: local.slice().sort((a,b) => a.id.localeCompare(b.id)), production, monitor, tester, agents: roster, githubRuns, historyWarning };
+  return { sessions: local.slice().sort((a,b) => a.id.localeCompare(b.id)), production, monitor, tester, agents: roster, githubRuns, githubChecked, historyWarning };
 }
 let production = { status: 'Checking workflow', jobs: [] };
 let monitor = { status: 'Checking current revision' };
