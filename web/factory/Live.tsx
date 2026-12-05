@@ -13,7 +13,7 @@ const working = (s: string) => ['running', 'in_progress', 'queued', 'publishing'
 type HistoryItem = { id: string; title: string; kind?: string; status: string; events?: Run['events'] };
 function category(item: HistoryItem): string {
   if (item.id.startsWith('gh-')) return 'GitHub workflow';
-  if (item.kind === 'release-record' || item.status === 'deployed') return 'Production release';
+  if (item.kind === 'release-record') return 'Production release';
   if (item.kind === 'tester') return 'Tester feedback';
   if (item.kind === 'family-qa') return 'Storyteller behavior';
   if (item.kind === 'cover-check' || item.kind === 'cover-repair' || item.id === coverRun.id) return 'Cover artwork';
