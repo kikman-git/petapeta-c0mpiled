@@ -9,6 +9,18 @@ interface Snapshot { sessions: Run[]; githubRuns: Remote[]; githubChecked?: stri
 const stamp = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const needsAttention = (s: string) => ['failed', 'failure', 'decision', 'release failed', 'interrupted', 'changes requested', 'action_required'].includes(s);
 const working = (s: string) => ['running', 'in_progress', 'queued', 'publishing', 'awaiting merge'].includes(s);
+function outcome(run: {status: string; events?: Run['events']}) {
+  if (['passed', 'verified', 'success'].includes(run.status)) return 'Pass';
+  if (run.status === 'deployed') return 'Deployed';
+  if (run.status === 'decision' || run.status === 'action_required') return 'Decision needed';
+  if (run.status === 'failed' && run.events?.some(e => e.stage === 'Reproduce' && e.message.startsWith('FACTORY_UI_REGRESSION '))) return 'Bug reproduced';
+  if (needsAttention(run.status) || ['timed_out', 'cancelled'].includes(run.status)) return 'Warning';
+  return run.status.replaceAll('_', ' ');
+}
+function Badge({run}: {run: {status: string; events?: Run['events']}}) {
+  const label = outcome(run);
+  return <span className="outcome" data-label={label}>{label}</span>;
+}
 function Workspace({ id, agent }: { id: string; agent: string }) {
   const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState(false);
@@ -42,6 +54,7 @@ export function Live() {
   const [live, setLive] = useState(false);
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('run') || '');
   const [agent, selectAgent] = useState(() => new URLSearchParams(location.search).get('agent') || '');
+  const [priorityOnly, setPriorityOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -68,6 +81,10 @@ export function Live() {
   const agentIndex = agentLast ? run.events.lastIndexOf(agentLast) : -1;
   const handedTo = agentIndex >= 0 ? run.events.slice(agentIndex+1).find(e => e.trigger?.agent === agent && owner(e)?.id !== agent) : undefined;
   const agentTasks = sorted.filter(r => inFlight(r.status) && owner(r.events.at(-1))?.id === agent);
+  const latestLocal = new Map<string, string>();
+  for (const item of sorted) {
+    if (!latestLocal.has(item.title)) latestLocal.set(item.title, item.id);
+  }
   const latest = new Set<string>();
   const attention = all.filter(item => {
     const key = ('track' in item && item.track) || item.title;
@@ -77,8 +94,10 @@ export function Live() {
   });
   const active = live ? sorted.filter(item => ['running', 'publishing'].includes(item.status)) : [];
   const checks = live && state?.githubChecked && !state.historyWarning ? remotes.filter(item => working(item.status)) : [];
-  function matchesQuery(item: {title: string; status: string}) {
-    return (item.title + ' ' + item.status).toLowerCase().includes(query.toLowerCase());
+  function matchesQuery(item: {title: string; status: string; events?: Run['events']}) {
+    const label = outcome(item);
+    return (!priorityOnly || ['Warning', 'Bug reproduced', 'Decision needed'].includes(label)) &&
+      (item.title + ' ' + item.status + ' ' + label).toLowerCase().includes(query.toLowerCase());
   }
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
@@ -94,7 +113,7 @@ export function Live() {
       <span className={'connection ' + (live ? 'connected' : '')}>{live ? 'Live' : 'Offline · saved example'}</span></div>
     <div className="ops-overview">
       <section><h2>Needs attention <em>{attention.length}</em></h2>{!attention.length && <p>{live ? 'No open decisions or failed checks.' : 'Connect to see open decisions.'}</p>}
-        {attention.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{item.status} ↗</small></button>)}</section>
+        {attention.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small><Badge run={item}/> ↗</small></button>)}</section>
       <section><h2>Running now <em>{active.length}</em></h2>{!active.length && <p>{live ? 'No active local agents.' : 'Live activity unavailable.'}</p>}
         {active.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{'events' in item ? owner(item.events.at(-1))?.name : 'GitHub'} · {item.status}</small></button>)}</section>
     </div>
@@ -118,15 +137,17 @@ export function Live() {
       </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
     <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
+      <label className="priority-filter"><input type="checkbox" checked={priorityOnly} onChange={e => setPriorityOnly(e.target.checked)}/> Only bugs, warnings and decisions</label>
+      {!sorted.some(matchesQuery) && <p>No matching local runs.</p>}
       <div className="run-list">{sorted.filter(matchesQuery).map(item =>
         <button key={item.id} aria-pressed={item.id === run.id} onClick={() => go(item)}>
-          <strong>{item.title}</strong><small>{stamp(item.events[0].at)} · {item.status}</small></button>)}</div>
+          <Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)} · {item.status}{needsAttention(item.status) && latestLocal.get(item.title) !== item.id && ' · newer run available'}</small></button>)}</div>
       <details className="github-history"><summary>GitHub checks · {live && state?.githubChecked && !state.historyWarning ? checks.length + ' pending · checked ' + new Date(state.githubChecked).toLocaleTimeString() : 'Current status unavailable'}</summary>
         {state?.historyWarning && <small>{state.historyWarning}</small>}
         <div className="run-list">{all.filter(item => 'url' in item && item.id.startsWith('gh-')).filter(matchesQuery).map(item =>
-          <button key={item.id} onClick={() => go(item)}><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
+          <button key={item.id} onClick={() => go(item)}><Badge run={item}/><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
       </details></section>
-      <section className="run-detail"><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
+      <section className="run-detail"><Badge run={run}/><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
         <ol className="trace-list">{run.events.map((event,i) => <li key={i}><small>{stamp(event.at)} · {owner(event)?.name ?? 'Factory'}</small><strong>{event.stage}</strong>
           {event.trigger && <small>From {roster.find(a => a.id === event.trigger?.agent)?.name ?? 'Factory'} · {event.trigger.stage}</small>}
           <p>{event.message}</p></li>)}</ol>

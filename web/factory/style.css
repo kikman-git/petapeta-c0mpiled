@@ -482,3 +482,9 @@ header nav[aria-label="Dashboard views"] a { font: inherit; font-size: .95rem; p
 header nav a[aria-current="page"] { border-bottom: 2px solid currentColor; }
 .github-history { margin-top: 1rem; }
 .github-history summary { cursor: pointer; }
+.outcome { display: inline-block; width: fit-content; background: #e7edf2; color: #29465a; border-radius: .35rem; padding: .12rem .48rem; margin-bottom: .25rem; font-size: .78rem; font-weight: 700; }
+.outcome[data-label="Pass"], .outcome[data-label="Deployed"] { background: #d8efdb; color: #18512c; }
+.outcome[data-label="Warning"], .outcome[data-label="Decision needed"] { background: #ffebae; color: #684600; }
+.outcome[data-label="Bug reproduced"] { background: #ffe0da; color: #892b22; }
+.priority-filter { display: flex; gap: .5rem; align-items: center; margin: .65rem 0; }
+.ledger .priority-filter input { width: auto; margin: 0; }
