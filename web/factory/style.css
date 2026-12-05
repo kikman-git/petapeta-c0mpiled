@@ -492,3 +492,7 @@ header nav a[aria-current="page"] { border-bottom: 2px solid currentColor; }
 .screen-pair figure { margin: 0; }
 .screen-pair img { display: block; max-width: 100%; max-height: 28rem; object-fit: contain; }
 .change-evidence code { overflow-wrap: anywhere; }
+.run-labels { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.run-category { font-size: .8rem; font-weight: 650; color: #374a44; }
+.outcome[data-label="Repair verified"] { background: #d8efdb; color: #18512c; }
+.category-filter { display: flex; gap: .5rem; align-items: center; }
