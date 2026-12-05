@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AgentMap, eventOwner as owner, inFlight, type AgentRun as Run } from './AgentMap';
 import roster from './agents.json';
 import coverRun from '../../docs/factory-runs/run-2026-12-05T07-23-21-125Z.json';
-import archivedPatch from '../../docs/factory-runs/2026-12-05T07-23-21-125Z.patch?url';
+import { ChangeEvidence } from './ChangeEvidence';
 
 interface Remote { track?: string; id: string; title: string; status: string; at: string; url: string }
 interface Snapshot { sessions: Run[]; githubRuns: Remote[]; githubChecked?: string; historyWarning?: string; tester?: { checked: number; topics: { topic: string; count: number; proposal?: string }[] } }
@@ -127,6 +127,7 @@ export function Live() {
     </section>
     {activeAgent && <section className="agent-work" aria-label={activeAgent.name+' workspace'}><div className="map-head"><div><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p></div>
       <button onClick={()=>selectAgent('')} aria-label="Close agent workspace">Close</button></div>
+      {(run.kind === 'browser' || run.patch || run.kind === 'release-record') && <a href="#change-evidence">View changes and evidence ↓</a>}
       <h4>Current activity</h4>{!live ? <p>Connection offline. Showing the last received events.</p> : !agentTasks.length ? <p>Idle · no active assignment recorded.</p> : agentTasks.map(r=><p key={r.id}><b>{r.title}</b> · {r.status}<br/>{r.events.at(-1)?.message} {r.id !== run.id && <button onClick={()=>setSelected(r.id)}>Inspect active assignment</button>}</p>)}
       {agentLast ? <>
         <ol className="agent-timeline">{agentEvents.map((e,i)=><li key={i}><small>{new Date(e.at).toLocaleTimeString()} · {e.stage}</small>
@@ -148,10 +149,10 @@ export function Live() {
           <button key={item.id} onClick={() => go(item)}><Badge run={item}/><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
       </details></section>
       <section className="run-detail"><Badge run={run}/><h2>{run.title}</h2><small>{run.status} · {stamp(run.events[0].at)}{run.base && ' · ' + run.base.slice(0,8)}</small>
+        <ChangeEvidence key={run.id} run={run}/>
         <ol className="trace-list">{run.events.map((event,i) => <li key={i}><small>{stamp(event.at)} · {owner(event)?.name ?? 'Factory'}</small><strong>{event.stage}</strong>
           {event.trigger && <small>From {roster.find(a => a.id === event.trigger?.agent)?.name ?? 'Factory'} · {event.trigger.stage}</small>}
           <p>{event.message}</p></li>)}</ol>
-        {run.patch && <a href={!live && run.id === coverRun.id ? archivedPatch : '/api/factory/patch/' + run.patch}>Inspect the tested diff ↗</a>}
         {run.url && <a href={run.url}>View source ↗</a>}</section></div>
     {state?.tester && <details className="agent-work"><summary>Tester feedback · {new Date(state.tester.checked).toLocaleString()}</summary>
       {state.tester.topics.map(t => <p key={t.topic}><b>{t.topic} · {t.count}</b> {t.proposal}</p>)}</details>}
