@@ -34,7 +34,7 @@ We added an assertion that measures the rendered wordmark. The factory then repl
 
 ## Open the factory locally
 
-From the repository root, use Node 22.12+ and pnpm. The recorded loop includes the screenshots, patch and agent logs. Viewing it requires no model key or Firebase account.
+From the repository root, use Node 22.12+ and pnpm. The recorded loop includes the screenshots, patch and agent logs. Viewing it requires no model key or Firebase account. To connect real models or run a fresh repair, see [Local environment](#local-environment) below.
 
 ```sh
 pnpm install --frozen-lockfile
