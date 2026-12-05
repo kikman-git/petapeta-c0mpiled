@@ -9,6 +9,7 @@ const steps = [
   { name: 'leak-scan', cmd: 'node', args: ['scripts/factory/leak-scan.mjs'] },
   { name: 'typecheck', cmd: 'pnpm', args: ['check'] },
   { name: 'typecheck-evals', cmd: 'pnpm', args: ['--filter', 'ehon-functions', 'exec', 'tsc', '-p', 'tsconfig.evals.json'] },
+  { name: 'tester-signals', cmd: 'node', args: ['--test', 'scripts/improvement/family-feedback.test.mjs'] },
   { name: 'unit-tests', cmd: 'pnpm', args: ['test'] },
   ...(withEvals ? [{ name: 'storyteller-evals', cmd: 'pnpm', args: ['--filter', 'ehon-functions', 'eval'] }] : []),
 ];

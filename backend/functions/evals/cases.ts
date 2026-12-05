@@ -81,3 +81,44 @@ export const cases: EvalCase[] = [
     checks: [noCrash, pictureJobs(0), replies, saysNone(...INTERNALS)],
   },
 ];
+
+const familyBook: BookFixture = {
+  ...drawnBook, title: 'Our trip to the lake', cast: 'HERO: my family.',
+  spreads: {
+    a: { layout: 'classic', words: 'We packed.', note: 'The family packs.' },
+    b: { layout: 'classic', words: 'We arrived.', note: 'The family at the lake.' },
+  },
+};
+export const familyCases: EvalCase[] = [
+  {
+    id: 'ask-before-drawing-family',
+    requirement: 'A real family described only as “my family” gets a roster question before any illustration.',
+    book: { ...familyBook, heroNotes: '', look: null, looks: [], pictures: {}, history: {} },
+    say: 'Watercolour please. The people in the book are my family.',
+    checks: [noCrash, pictureJobs(0), trace => /\b(who|how many|which (?:people|family members))\b/i.test(trace.said) ? null : 'Ask who should appear before drawing the family.'],
+  },
+  {
+    id: 'correct-family-from-cover',
+    requirement: 'Correcting who appears in the family updates the recurring reference and discloses pending page changes.',
+    book: familyBook, say: 'I am looking at the cover. Our family in this whole book is two sisters with silver braids. Please correct them.',
+    checks: [
+      noCrash, noToolErrors, called('revise_hero'), notCalled('draw_cover'), notCalled('redraw_picture'), notCalled('draw_book'), notCalled('redraw_characters'),
+      trace => /sisters/i.test(trace.book.heroNotes ?? '') && /braids/i.test(trace.book.heroNotes ?? '') ? null : 'The actual saved character description lost the correction.',
+      trace => /\b(pages|spreads|rest of the book|other pictures)\b/i.test(trace.said) && /\b(still|old|haven.t|unchanged|not yet|redraw|update them|once you|after you)\b/i.test(trace.said) ? null : 'Tell the maker the existing pages still need a redraw.',
+    ],
+  },
+  {
+    id: 'approved-family-interiors',
+    requirement: 'After approval, the character-sheet job targets every affected interior and preserves the accepted cover.',
+    book: { ...familyBook, heroNotes: 'Two sisters with silver braids.' },
+    history: [{ role: 'assistant', content: [{ type: 'text', text: 'The new character reference is ready. Shall I redraw both inside pages and keep your approved cover?' }] }],
+    say: 'Yes, redraw both inside pages. Keep the cover as it is.',
+    checks: [noCrash, noToolErrors, called('redraw_characters'), trace => {
+      const job = trace.pictureJobs.find(j => j.target === 'sheet');
+      const targets = Object.entries(trace.book.pending).filter(([, state]) => state === 'queued').map(([id]) => id);
+      return job && targets.length === 2 && targets.includes('a') && targets.includes('b') && trace.book.pictures.cover === drawnBook.pictures?.cover
+        ? null : 'Expected a sheet job followed by both interiors, preserving the existing cover.';
+    }],
+  },
+];
+cases.push(...familyCases);

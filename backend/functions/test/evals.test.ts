@@ -47,3 +47,33 @@ test('the saved redraw replay rejects an acknowledgement or a change missing the
     assert.equal(failures.length, change?.includes('RED') ? 0 : 1);
   }
 });
+
+test('family intake blocks a premature illustration, but permits the maker to decline likeness details', async () => {
+  const item = evalCase('ask-before-drawing-family');
+  const early = await playTurn(scripted([{ name: 'show_looks', input: { looks: ['watercolor'] } }], 'Who will be in the pictures?'), item);
+  assert.deepEqual(failuresOf(item.id, early), []);
+  assert.equal(early.tools[0].isError, true);
+  assert.deepEqual(early.pictureJobs, []);
+  for (const fields of [{ looks_not_given: true }, { hero_details: 'One grandmother wearing a red hat and her adult grandson with short hair.', hero_people: 2 }]) {
+    const agreed = await playTurn(scripted([{ name: 'show_looks', input: { looks: ['watercolor'], ...fields } }]), item);
+    assert.equal(agreed.tools[0].isError, false);
+    assert.equal(agreed.pictureJobs.length, 1);
+    if ('hero_people' in fields) assert.match(String(agreed.pictureJobs[0].prompt), /exactly (?:two|2)/i);
+  }
+});
+
+test('family QA rejects a successful cover-only change and verifies the approved redraw scope', async () => {
+  const item = evalCase('correct-family-from-cover');
+  const local = await playTurn(scripted([{ name: 'draw_cover', input: { side: 'front', change: 'Two sisters with silver braids' } }], 'Done!'), item);
+  assert.equal(local.tools[0].isError, false);
+  assert.ok(failuresOf(item.id, local).length > 0);
+  const reference = await playTurn(scripted([{ name: 'revise_hero', input: { change: 'Two sisters with silver braids.', hero_people: 2 } }], 'The pages still have the old pictures. Shall we redraw them after you approve?'), item);
+  assert.deepEqual(failuresOf(item.id, reference), []);
+  const borrowed = await playTurn(scripted([{ name: 'revise_hero', input: { change: 'Two sisters with braids.', cover_as_reference: true } }]), { ...item, book: { ...item.book, cover: 'a' } });
+  assert.deepEqual(borrowed.pictureJobs[0].refs, [drawnBook.pictures?.a]);
+  const approved = evalCase('approved-family-interiors');
+  for (const [spreads, covers, correct] of [[[1, 2], false, true], [[1], false, false], [[1, 2], true, false]] as const) {
+    const result = await playTurn(scripted([{ name: 'redraw_characters', input: { spreads, covers } }]), approved);
+    assert.equal(failuresOf(approved.id, result).length === 0, correct);
+  }
+});

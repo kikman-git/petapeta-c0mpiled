@@ -3,7 +3,7 @@ import { fontOf } from './fonts';
 import { VERSIONS_KEPT, type Book } from './book';
 
 /** What "back to here" puts back; drawing progress, print files and the turn lock are about now, not then. */
-const KEPT = ['scenario', 'theme', 'font', 'autoFont', 'deferredQuestions', 'title', 'author', 'authorInk', 'answers', 'cast', 'heroNotes', 'order', 'spreads', 'looks', 'look', 'pictures', 'history', 'cover', 'coverNote', 'backNote', 'format'] as const;
+const KEPT = ['scenario', 'theme', 'font', 'autoFont', 'deferredQuestions', 'title', 'author', 'authorInk', 'answers', 'cast', 'heroNotes', 'heroPeople', 'order', 'spreads', 'looks', 'look', 'pictures', 'history', 'cover', 'coverNote', 'backNote', 'format'] as const;
 export type Saved = Partial<Pick<Book, typeof KEPT[number]>>;
 
 export function savedOf(book: Partial<Book>): Saved {

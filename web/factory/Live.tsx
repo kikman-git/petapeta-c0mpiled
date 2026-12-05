@@ -1,31 +1,41 @@
 import { useEffect, useState } from 'react';
+import { AgentMap, eventOwner as owner, inFlight, type AgentRun as Run } from './AgentMap';
 import roster from './agents.json';
 import coverRun from '../../docs/factory-runs/run-2026-12-05T07-23-21-125Z.json';
 import archivedPatch from '../../docs/factory-runs/2026-12-05T07-23-21-125Z.patch?url';
 
-interface Event { stage: string; message: string; at: string; agent?: string; trigger?: { agent?: string; stage: string } }
-interface Run { id: string; title: string; status: string; events: Event[]; patch?: string; base?: string; url?: string }
 interface Remote { track?: string; id: string; title: string; status: string; at: string; url: string }
 interface Snapshot { sessions: Run[]; githubRuns: Remote[]; historyWarning?: string; tester?: { checked: number; topics: { topic: string; count: number; proposal?: string }[] } }
 const stamp = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const owner = (e?: Event) => roster.find(a => a.id === e?.agent || (!e?.agent && a.stages.includes(e?.stage || '')));
 const needsAttention = (s: string) => ['failed', 'failure', 'decision', 'release failed', 'interrupted', 'changes requested', 'action_required'].includes(s);
 const working = (s: string) => ['running', 'in_progress', 'queued', 'publishing', 'awaiting merge'].includes(s);
 function Workspace({ id, agent }: { id: string; agent: string }) {
   const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState(false);
+  const [trace, setTrace] = useState<{ at?: string; started?: number; command: string; action?: string; phase?: string; durationMs?: number; exit?: number }[]>([]);
   const base = '/api/factory/agents/' + agent + '/' + id;
   useEffect(() => {
     let current = true;
-    setFiles([]); setError(false);
+    setFiles([]); setTrace([]); setError(false);
     const refresh = () => fetch(base).then(r => { if (!r.ok) throw Error(); return r.json(); })
-      .then((items: string[]) => { if (current) { setFiles(items); setError(false); } }).catch(() => { if (current) setError(true); });
+      .then(async (items: string[]) => {
+        if (!current) return;
+        setFiles(items); setError(false);
+        if (!items.includes('trace.jsonl')) return;
+        const response = await fetch(base + '/trace.jsonl');
+        if (!response.ok) throw Error();
+        const rows = (await response.text()).trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+        if (current) setTrace(rows);
+      }).catch(() => { if (current) setError(true); });
     void refresh();
     const timer = setInterval(refresh, 5000);
     return () => { current = false; clearInterval(timer); };
   }, [base]);
-  return <div className="filelinks">{files.map(file => <a key={file} href={base + '/' + file} target="_blank" rel="noreferrer">{file}</a>)}
-    {!files.length && <small>{error ? 'Workspace unavailable' : 'No workspace artifacts recorded for this run'}</small>}</div>;
+  return <><div className="filelinks">{files.map(file => <a key={file} href={base + '/' + file} target="_blank" rel="noreferrer">{file}</a>)}
+    {!files.length && <small>{error ? 'Workspace unavailable' : 'No workspace artifacts recorded for this run'}</small>}</div>
+    {trace.length > 0 && <details className="command-log" open><summary>Command trace ({trace.length})</summary><ol>{trace.map((row,i) =>
+      <li key={i}><time>{new Date(row.at ?? row.started ?? 0).toLocaleTimeString()}</time><code>{row.command} {row.action}</code>
+        <small>{row.phase === 'started' ? 'Started' : row.exit != null ? 'Exit ' + row.exit : 'Finished'}{row.durationMs != null && ' · ' + (row.durationMs/1000).toFixed(1) + 's'}</small></li>)}</ol></details>}</>;
 }
 export function Live() {
   const [state, setState] = useState<Snapshot>();
@@ -51,9 +61,14 @@ export function Live() {
   const remotes = state?.githubRuns ?? [];
   const all = [...sorted.map(r => ({ ...r, at: r.events[0]?.at ?? '' })), ...remotes].sort((a,b) => b.at.localeCompare(a.at));
   const [recent] = all;
-  const run = sorted.find(r => r.id === selected) ?? sorted.find(r => working(r.status)) ?? sorted[0];
+  const run = sorted.find(r => r.id === selected) ?? sorted.find(r => working(r.status)) ?? sorted.find(r => r.events.some(e=>e.trigger?.agent && e.trigger.agent !== owner(e)?.id)) ?? sorted[0];
   const activeAgent = roster.find(a => a.id === agent);
   const assignments = sorted.filter(r => r.events.some(e => owner(e)?.id === agent));
+  const agentEvents = run.events.filter(e => owner(e)?.id === agent);
+  const agentLast = agentEvents.at(-1);
+  const agentIndex = agentLast ? run.events.lastIndexOf(agentLast) : -1;
+  const handedTo = agentIndex >= 0 ? run.events.slice(agentIndex+1).find(e => e.trigger?.agent === agent && owner(e)?.id !== agent) : undefined;
+  const agentTasks = sorted.filter(r => inFlight(r.status) && owner(r.events.at(-1))?.id === agent);
   const latest = new Set<string>();
   const attention = all.filter(item => {
     const key = ('track' in item && item.track) || item.title;
@@ -81,15 +96,26 @@ export function Live() {
         {active.map(item => <button key={item.id} onClick={() => go(item)}><b>{item.title}</b><small>{'events' in item ? owner(item.events.at(-1))?.name : 'GitHub'} · {item.status}</small></button>)}</section>
     </div>
     {sorted.filter(r => r.status === 'deployed').slice(0,1).map(r => <section className="last-release" key={r.id}><div><small>Latest verified production change</small><strong>{r.title}</strong><p>{r.events[0].message}</p></div><button onClick={() => go(r)}>Why this changed →</button></section>)}
-    <h2>Agent workspaces</h2><div className="agent-strip">{roster.map(a => {
-      const task = sorted.find(r => r.status === 'running' && owner(r.events.at(-1))?.id === a.id);
-      return <button key={a.id} aria-pressed={agent === a.id} onClick={() => selectAgent(agent === a.id ? '' : a.id)}>
-        <strong>{a.name}</strong><small>{a.stages.join(' / ')}</small><span>{task ? task.title : live ? 'Idle' : 'Offline'}</span></button>;
-    })}</div>
-    {activeAgent && <section className="agent-work"><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p>
-      <select aria-label="Agent assignment" value={assignments.some(r => r.id === selected) ? selected : assignments[0]?.id ?? ''} onChange={e => setSelected(e.target.value)}>
-        {assignments.map(r => <option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select>
-      {assignments.length ? <Workspace agent={agent} id={assignments.find(r => r.id === selected)?.id ?? assignments[0].id}/> : <p>No recorded assignments.</p>}</section>}
+    <section className="agent-network" aria-label="Agent handoff map">
+      <div className="map-head"><div><h2>Agent handoffs</h2><p>{run.title} · {run.status}</p></div>
+        <select aria-label="Run on agent map" value={selected || ''} onChange={e => setSelected(e.target.value)}>
+          <option value="">Follow active run</option>{sorted.map(r=><option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select></div>
+      <AgentMap run={run} activeRuns={sorted.filter(r=>inFlight(r.status))} selected={agent} live={live} select={id => selectAgent(agent===id?'':id)}/>
+      <div className="map-key"><span>Recorded handoff</span><span>Possible handoff</span></div>
+    </section>
+    {activeAgent && <section className="agent-work" aria-label={activeAgent.name+' workspace'}><div className="map-head"><div><h3>{activeAgent.name}</h3><p>{activeAgent.responsibility}</p></div>
+      <button onClick={()=>selectAgent('')} aria-label="Close agent workspace">Close</button></div>
+      <h4>Current activity</h4>{!live ? <p>Connection offline. Showing the last received events.</p> : !agentTasks.length ? <p>Idle · no active assignment recorded.</p> : agentTasks.map(r=><p key={r.id}><b>{r.title}</b> · {r.status}<br/>{r.events.at(-1)?.message} {r.id !== run.id && <button onClick={()=>setSelected(r.id)}>Inspect active assignment</button>}</p>)}
+      <h4>Selected run</h4><p>{run.title}</p>
+      <select aria-label="Agent assignment" value={agentEvents.length ? run.id : ''} onChange={e => setSelected(e.target.value)}>
+        {!agentEvents.length && <option value="">No assignment in this run</option>}{assignments.map(r => <option key={r.id} value={r.id}>{stamp(r.events[0].at)} · {r.title}</option>)}</select>
+      {agentLast ? <>
+        <ol className="agent-timeline">{agentEvents.map((e,i)=><li key={i}><small>{new Date(e.at).toLocaleTimeString()} · {e.stage}</small>
+          {e.trigger?.agent && e.trigger.agent!==agent && <strong>From {roster.find(a=>a.id===e.trigger?.agent)?.name}</strong>}<p>{e.message}</p></li>)}</ol>
+        {handedTo && <p><b>Handed to {owner(handedTo)?.name}</b> · {handedTo.stage}</p>}
+        {inFlight(run.status) && agentLast === run.events.at(-1) && <p><b>Planned next step</b><br/>{agentLast.next || 'This worker has not published a next step.'}</p>}
+        <Workspace key={agent+'/'+run.id} agent={agent} id={run.id}/>
+      </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
     <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
       {state?.historyWarning && <small>GitHub sync · {state.historyWarning}</small>}

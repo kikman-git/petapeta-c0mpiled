@@ -48,6 +48,8 @@ export interface Book {
   /** The characters as the image model should draw them. */
   cast: string;
   heroNotes: string;
+  /** How many people the hero is, only when the maker said so (a real family drawn as a group); never guessed. */
+  heroPeople?: number;
   order: string[];
   spreads: Record<string, Spread>;
   looks: Look[];
