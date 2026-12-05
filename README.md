@@ -20,6 +20,8 @@ The **software factory** improves PetaPeta itself. These incidents show which ch
 
 The [recorded run](docs/factory-runs/run-2026-12-05T07-23-21-125Z.json) starts with the tester’s report and ends 2 minutes 51 seconds later with an independently reviewed [patch](docs/factory-runs/2026-12-05T07-23-21-125Z.patch). In between, QA reproduces the failure, a triage agent locates the overlay, a coding agent edits both renderers, and QA runs the regression, full gate and build. The local run ends when it saves the patch.
 
+Run the product with `pnpm dev` on port 5183. Start the local factory independently in a second terminal on port 5190. The product build contains only the book app.
+
 From the repository root, use Node 22.12+ and pnpm to open the dashboard:
 
 ```sh
