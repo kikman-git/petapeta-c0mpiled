@@ -6,111 +6,46 @@ on:
     - cron: '43 * * * *'
   workflow_dispatch:
 permissions: {}
-concurrency:
-  group: browser-qa-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
 jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions: { contents: read, pull-requests: read }
-    outputs:
-      repair: ${{ steps.check.outputs.repair }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: ./.github/actions/browser-qa
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
-        run: |
-          set -o pipefail
-          if pnpm factory:balance 2>&1 | tee "$RUNNER_TEMP/browser.log"; then exit 0; fi
-          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$GITHUB_REF_NAME" == "$DEFAULT" ]] && grep -q '^FACTORY_UI_REGRESSION credit-balance' "$RUNNER_TEMP/browser.log"; then
-            open=$(gh pr list --state open --limit 200 --json headRefName --jq '[.[] | select(.headRefName | startswith("factory/ui-balance-"))] | length')
-            if [[ "$open" == 0 ]]; then
-              grep '^FACTORY_UI_REGRESSION credit-balance' "$RUNNER_TEMP/browser.log" > "$RUNNER_TEMP/observation.txt"
-              echo 'repair=true' >> "$GITHUB_OUTPUT"
-            fi
-          fi
-          exit 1
-      - if: failure() && steps.check.outputs.repair == 'true'
-        uses: actions/upload-artifact@v4
-        with: { name: browser-observation, path: '${{ runner.temp }}/observation.txt' }
-  fix:
-    needs: browser
-    if: failure() && needs.browser.outputs.repair == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
-        with: { name: browser-observation, path: '${{ runner.temp }}' }
-      - run: npm install --global @anthropic-ai/claude-code@2.1.337
-      - env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          test -n "$ANTHROPIC_API_KEY" || { echo "::error::Configure ANTHROPIC_API_KEY for the Opus repair and review jobs"; exit 1; }
-          cat "$RUNNER_TEMP/observation.txt" | claude -p --model opus --restricted --strict-mcp-config --no-session-persistence --tools Read,Grep,Glob,Edit --allowedTools Read,Grep,Glob,Edit --max-budget-usd 2 'Read web/qa/balance.mjs. Its signed-in credit balance assertion failed. Identify the actual cause and fix the existing reader-facing UI. Preserve the real data source and translations. You may edit only web/src/CreditBalance.tsx, Shelf.tsx, Maker.tsx, app.css and i18n.ts. Leave billing, permissions and tests alone. If a UI fix is insufficient, report why and leave the files alone.'
-          git add -A
-          node scripts/improvement/ui-patch.mjs > "$RUNNER_TEMP/ui.patch"
-      - uses: actions/upload-artifact@v4
-        with: { name: ui-fix, path: '${{ runner.temp }}/ui.patch' }
-  verify:
-    needs: fix
-    if: "!cancelled() && needs.fix.result == 'success'"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: { fetch-depth: 2, persist-credentials: false }
       - uses: ./.github/actions/browser-qa
-      - uses: actions/download-artifact@v4
-        with: { name: ui-fix, path: '${{ runner.temp }}' }
-      - run: |
-          git apply "$RUNNER_TEMP/ui.patch"
-          pnpm factory:balance
+      - run: pnpm factory:balance
+      - if: github.event_name == 'push' && startsWith(github.ref_name, 'factory/ui-balance-')
+        run: |
+          git diff HEAD^ HEAD | git apply --reverse --check
+          git reset --soft HEAD^
+          node scripts/improvement/ui-patch.mjs > "$RUNNER_TEMP/reviewed.patch"
           pnpm gate
           pnpm build
-  propose:
-    needs: verify
-    if: "!cancelled() && needs.verify.result == 'success'"
+  publish:
+    needs: browser
+    if: github.event_name == 'push' && github.actor == github.repository_owner && startsWith(github.ref_name, 'factory/ui-balance-')
     runs-on: ubuntu-latest
     permissions: { contents: write, pull-requests: write }
-    outputs:
-      pr: ${{ steps.pr.outputs.number }}
-      sha: ${{ steps.pr.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: ui-fix, path: '${{ runner.temp }}' }
-      - id: pr
-        env:
+        with: { fetch-depth: 2, persist-credentials: false }
+      - env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.repository.default_branch }}
         run: |
-          branch="factory/ui-balance-$GITHUB_RUN_ID"
-          git switch -c "$branch"
-          git apply --index "$RUNNER_TEMP/ui.patch"
-          git -c user.name=petapeta-factory -c user.email=factory@users.noreply.github.com commit -m "Restore the signed-in credit balance"
-          git push origin "HEAD:refs/heads/$branch"
-          echo "The signed-in browser check failed on the base and passed on this patch. [QA run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "$RUNNER_TEMP/body.md"
-          url=$(gh pr create --base "$BASE" --head "$branch" --title 'Restore the signed-in credit balance' --body-file "$RUNNER_TEMP/body.md")
-          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-  review:
-    needs: propose
-    if: "!cancelled() && needs.propose.result == 'success'"
-    permissions: { contents: write, pull-requests: write }
-    uses: ./.github/workflows/factory-review.yml
-    with:
-      pr: ${{ needs.propose.outputs.pr }}
-      tested_sha: ${{ needs.propose.outputs.sha }}
-    secrets:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          set -euo pipefail
+          parent=$(git rev-parse HEAD^)
+          test "$GITHUB_REF_NAME" = "factory/ui-balance-$parent"
+          test "$(git log -1 --format='%(trailers:key=Local-Opus-Review,valueonly)')" = APPROVE
+          number=$(gh pr list --head "$GITHUB_REF_NAME" --base "$BASE" --state all --json number -q '.[0].number')
+          if [[ -z "$number" ]]; then
+            echo "Local Opus approved this change after the browser regression passed. [Independent GitHub QA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "$RUNNER_TEMP/body.md"
+            url=$(gh pr create --base "$BASE" --head "$GITHUB_REF_NAME" --title 'Restore the signed-in credit balance' --body-file "$RUNNER_TEMP/body.md")
+            number=${url##*/}
+          fi
+          if [[ "$(gh pr view "$number" --json state -q .state)" == OPEN ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$BASE" --jq .sha)" = "$parent"
+            gh pr merge "$number" --merge --match-head-commit "$GITHUB_SHA"
+          fi

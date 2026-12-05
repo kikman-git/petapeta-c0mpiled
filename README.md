@@ -65,9 +65,23 @@ The signed-in browser check runs on pushes, pull requests and an hourly schedule
 pnpm factory:balance
 ```
 
-On the default branch, a reproduced balance defect triggers an Opus repair. A clean runner applies the proposed patch, repeats the browser check and runs the full gate and build. The factory opens a public PR and sends the tested commit to an independent Opus reviewer. Hosted repair and review use the repository secret `ANTHROPIC_API_KEY`. Changes outside the balance UI stay open for investigation. [Browser QA and repair runs](https://github.com/kikman-git/petapeta-c0mpiled/actions/workflows/browser-qa.yml)
+The local worker checks public `main` every 15 minutes while the dashboard runs. Quinn signs in as a maker. A failed balance assertion sends the screen, viewport and expected number to Ada. Ada edits an isolated checkout. Quinn applies the diff in her own checkout and repeats the browser check, gate and build. Ren reviews the tested diff in a separate Claude Code session. On approval, Robin publishes the tested commit. GitHub repeats QA, opens the public PR and merges it when branch rules allow. [Browser QA and repair runs](https://github.com/kikman-git/petapeta-c0mpiled/actions/workflows/browser-qa.yml)
 
-For a merged factory balance repair, the original repository imports the PR patch, runs its own browser and build checks and pushes the verified change directly to `master`. Production releases use the original repository’s web configuration. The public repository holds the review history.
+After the public merge, Robin calls the original checkout’s release script. It applies the reviewed patch, repeats browser QA and tests, builds with the original web settings, pushes directly to `master` and verifies the asset served by Cloudflare. A release failure stays in the run history for retry.
+
+### Operate the local factory
+
+Sign in to Claude Code and use the existing Git SSH and Wrangler sessions. In the ignored local file `.factory-runs/factory.env`, set `FACTORY_ORIGINAL_REPO` to the original release checkout (with its production web settings). You can set `JAVA_HOME`, an optional read-only `GH_TOKEN` for the dashboard, or a local `ANTHROPIC_API_KEY` for Claude Code. No model credential is needed in GitHub for the balance loop.
+
+```sh
+pnpm factory:dashboard
+pnpm factory:status
+pnpm factory:status --agent quinn
+pnpm factory:status --run RUN_ID
+pnpm factory:worker --replay
+```
+
+The operator dashboard shows active work, decisions and failures, and local and GitHub run history. Select an agent to see its responsibility, assignment, event log and available command traces or patches. Select a run to follow the handoffs. The replay reintroduces the observed shelf omission in a temporary checkout. The agents run normally and end the replay after review. Local workspaces and credentials stay under the ignored `.factory-runs/` directory.
 
 ### When a successful chat leaves the book unchanged
 

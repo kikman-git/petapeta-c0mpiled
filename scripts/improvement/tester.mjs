@@ -1,3 +1,4 @@
+import { logStage } from './workspace.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -109,8 +110,30 @@ async function scan() {
   console.log(new Date(started).toISOString(), 'Tester signals in the last seven days:', groups);
 }
 do {
-  try { await scan(); }
+  const at = new Date().toISOString();
+  const id = at.replace(/[:.]/g, '-');
+  const run = { id, kind: 'tester', pid: process.pid, title: 'Enrolled tester feedback scan', status: 'running', events: [] };
+  async function record(message) {
+    if (hosted) return;
+    run.events.push({ stage: 'Triage', at: new Date().toISOString(), message });
+    logStage(store, run, run.events.at(-1));
+    const path = join(store, 'run-' + id + '.json');
+    await writeFile(path + '.tmp', JSON.stringify(run));
+    await rename(path + '.tmp', path);
+  }
+  try {
+    await record('Scanning enrolled tester feedback for repeated refusals and missed edits.');
+    await scan();
+    run.status = 'passed';
+    if (!hosted) {
+      const state = await load();
+      const topics = Object.keys(state.proposals).join(', ');
+      await record(topics ? 'Current topics assessed: ' + topics : 'No classified feedback found.');
+    }
+  }
   catch (error) {
+    run.status = 'failed';
+    await record('Scan failed. Check Firebase access and the local Claude login.');
     console.error('Tester scan failed:', error.name, 'Check Firebase access and the local Claude login.');
     if (hosted || process.argv.includes('--once')) process.exitCode = 1;
   }

@@ -1,0 +1,7 @@
+[
+  {"id":"scout","name":"Scout","responsibility":"Find changes and tester signals worth investigating.","stages":["Signal","Triage"]},
+  {"id":"quinn","name":"Quinn","responsibility":"Reproduce the user journey and verify each candidate independently.","stages":["Reproduce","Verify"]},
+  {"id":"ada","name":"Ada","responsibility":"Implement the smallest fix and address review feedback.","stages":["Implement","Rework"]},
+  {"id":"ren","name":"Ren","responsibility":"Review the tested patch and flag decisions that need an owner.","stages":["Review"]},
+  {"id":"robin","name":"Robin","responsibility":"Publish reviewed patches and verify the original production release.","stages":["Publish","Deploy"]}
+]
