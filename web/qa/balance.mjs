@@ -30,11 +30,29 @@ try {
       const checkpoint = [width, locale, ++step, n].join('/');
 
       const label = page.getByRole('banner').getByText(text(n), { exact: true });
+      let issue = 'credit-balance';
       try {
         await expect(label).toBeInViewport({ ratio: 0.99, timeout: 12000 });
         await expect(label).toBeVisible();
+        if (!page.url().includes('#/b/')) {
+          issue = 'shelf-wordmark';
+          const mark = page.getByRole('banner').getByText('ぺたぺた', {exact:true});
+          await expect(mark).toBeInViewport({ratio:0.99});
+          const lines = await mark.evaluate(el => {
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const tops = new Set();
+            while (walker.nextNode()) {
+              if (!walker.currentNode.textContent.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(walker.currentNode);
+              for (const rect of range.getClientRects()) tops.add(Math.round(rect.top));
+            }
+            return tops.size;
+          });
+          assert.equal(lines, 1, 'The bookshelf wordmark must fit on one line.');
+        }
       } catch (error) {
-        console.error('FACTORY_UI_REGRESSION credit-balance', { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: n });
+        console.error('FACTORY_UI_REGRESSION ' + issue, { width, route: page.url().includes('#/b/') ? 'maker' : 'shelf', expected: issue === 'shelf-wordmark' ? 'one line' : n });
         if (dir && process.env.FACTORY_SCREEN_PHASE === 'before') {
           await page.screenshot({path:join(dir, 'before.png')});
           writeFileSync(join(dir, 'checkpoint.txt'), checkpoint);
