@@ -9,17 +9,31 @@ interface Snapshot { sessions: Run[]; githubRuns: Remote[]; githubChecked?: stri
 const stamp = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const needsAttention = (s: string) => ['failed', 'failure', 'decision', 'release failed', 'interrupted', 'changes requested', 'action_required'].includes(s);
 const working = (s: string) => ['running', 'in_progress', 'queued', 'publishing', 'awaiting merge'].includes(s);
+type HistoryItem = { id: string; title: string; kind?: string; status: string; events?: Run['events'] };
+function category(item: HistoryItem): string {
+  if (item.id.startsWith('gh-')) return 'GitHub workflow';
+  if (item.kind === 'release-record' || item.status === 'deployed') return 'Production release';
+  if (item.kind === 'tester') return 'Tester feedback';
+  if (item.kind === 'family-qa') return 'Storyteller behavior';
+  if (item.kind === 'cover-check' || item.id === coverRun.id) return 'Cover artwork';
+  if (item.kind === 'browser') {
+    if (item.events?.some(e => e.message.startsWith('FACTORY_UI_REGRESSION shelf-wordmark')) || item.title.includes('wordmark')) return 'UI layout';
+    return 'Credits UI';
+  }
+  return 'Factory maintenance';
+}
 function outcome(run: {status: string; events?: Run['events']}) {
-  if (['passed', 'verified', 'success'].includes(run.status)) return 'Pass';
+  if (run.status === 'verified') return 'Repair verified';
+  if (['passed', 'success'].includes(run.status)) return 'Pass';
   if (run.status === 'deployed') return 'Deployed';
   if (run.status === 'decision' || run.status === 'action_required') return 'Decision needed';
   if (run.status === 'failed' && run.events?.some(e => e.stage === 'Reproduce' && e.message.startsWith('FACTORY_UI_REGRESSION '))) return 'Bug reproduced';
   if (needsAttention(run.status) || ['timed_out', 'cancelled'].includes(run.status)) return 'Warning';
   return run.status.replaceAll('_', ' ');
 }
-function Badge({run}: {run: {status: string; events?: Run['events']}}) {
+function Badge({run}: {run: HistoryItem}) {
   const label = outcome(run);
-  return <span className="outcome" data-label={label}>{label}</span>;
+  return <span className="run-labels"><span className="run-category">{category(run)}</span><span className="outcome" data-label={label}>{label}</span></span>;
 }
 function Workspace({ id, agent }: { id: string; agent: string }) {
   const [files, setFiles] = useState<string[]>([]);
@@ -54,6 +68,7 @@ export function Live() {
   const [live, setLive] = useState(false);
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('run') || '');
   const [agent, selectAgent] = useState(() => new URLSearchParams(location.search).get('agent') || '');
+  const [selectedCategory, setCategory] = useState('');
   const [priorityOnly, setPriorityOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
@@ -94,10 +109,10 @@ export function Live() {
   });
   const active = live ? sorted.filter(item => ['running', 'publishing'].includes(item.status)) : [];
   const checks = live && state?.githubChecked && !state.historyWarning ? remotes.filter(item => working(item.status)) : [];
-  function matchesQuery(item: {title: string; status: string; events?: Run['events']}) {
+  function matchesQuery(item: HistoryItem) {
     const label = outcome(item);
-    return (!priorityOnly || ['Warning', 'Bug reproduced', 'Decision needed'].includes(label)) &&
-      (item.title + ' ' + item.status + ' ' + label).toLowerCase().includes(query.toLowerCase());
+    return (!selectedCategory || category(item) === selectedCategory) && (!priorityOnly || ['Warning', 'Bug reproduced', 'Decision needed'].includes(label)) &&
+      (item.title + ' ' + item.status + ' ' + label + ' ' + category(item)).toLowerCase().includes(query.toLowerCase());
   }
   function go(item: { id: string; url?: string }) {
     if (item.id.startsWith('gh-') && item.url) window.open(item.url, '_blank', 'noopener');
@@ -138,12 +153,14 @@ export function Live() {
       </> : <p>No actions recorded for {activeAgent.name} in this run.</p>}</section>}
     <div className="ops-columns"><section className="ledger"><h2>Run history</h2>
       <input type="search" aria-label="Filter runs" placeholder="Filter by run or status" value={query} onChange={e => setQuery(e.target.value)}/>
+      <label className="category-filter">Category <select value={selectedCategory} onChange={e => setCategory(e.target.value)}>
+        <option value="">All categories</option>{[...new Set(all.map(category))].sort().map(name=><option key={name}>{name}</option>)}</select></label>
       <label className="priority-filter"><input type="checkbox" checked={priorityOnly} onChange={e => setPriorityOnly(e.target.checked)}/> Only bugs, warnings and decisions</label>
       {!sorted.some(matchesQuery) && <p>No matching local runs.</p>}
       <div className="run-list">{sorted.filter(matchesQuery).map(item =>
         <button key={item.id} aria-pressed={item.id === run.id} onClick={() => go(item)}>
-          <Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)} · {item.status}{needsAttention(item.status) && latestLocal.get(item.title) !== item.id && ' · newer run available'}</small></button>)}</div>
-      <details className="github-history"><summary>GitHub checks · {live && state?.githubChecked && !state.historyWarning ? checks.length + ' pending · checked ' + new Date(state.githubChecked).toLocaleTimeString() : 'Current status unavailable'}</summary>
+          <Badge run={item}/><strong>{item.title}</strong><small>{stamp(item.events[0].at)}{needsAttention(item.status) && latestLocal.get(item.title) !== item.id && ' · newer run available'}</small></button>)}</div>
+      <details className="github-history" key={selectedCategory} open={selectedCategory === 'GitHub workflow' || undefined}><summary>GitHub checks · {live && state?.githubChecked && !state.historyWarning ? checks.length + ' pending · checked ' + new Date(state.githubChecked).toLocaleTimeString() : 'Current status unavailable'}</summary>
         {state?.historyWarning && <small>{state.historyWarning}</small>}
         <div className="run-list">{all.filter(item => 'url' in item && item.id.startsWith('gh-')).filter(matchesQuery).map(item =>
           <button key={item.id} onClick={() => go(item)}><Badge run={item}/><strong>{item.title} ↗</strong><small>{stamp(item.at)} · {item.status}</small></button>)}</div>
